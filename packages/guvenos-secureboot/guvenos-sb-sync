@@ -17,6 +17,7 @@ loader_systemd='\EFI\systemd\systemd-bootx64.efi'
 esp=""
 do_nvram=1
 if_configured=0
+gen_tmp=""
 
 die() { echo "guvenos-sb-sync: HATA: $*" >&2; exit 1; }
 warn() { echo "guvenos-sb-sync: UYARI: $*" >&2; }
@@ -49,26 +50,45 @@ fi
 
 umask 077
 install -d -m 0700 -- "$keydir"
-if [[ ! -e "$key" ]]; then
-    echo "guvenos-sb-sync: bu makine için MOK anahtarı üretiliyor..."
-    work="$(mktemp -d)"
-    trap 'rm -rf -- "$work"' EXIT
-    cat > "$work/ext.cnf" <<'EOF'
+
+# Anahtar üretimi atomiktir. Üç dosya geçici bir dizinde üretilir, sonra taşınır; MOK.key
+# en son taşınır, çünkü anahtarın varlığı "tamam" işaretidir. Yarım kalan bir çalışma
+# bir sonrakini engellemez: MOK.key yoksa üretim baştan yapılır, eski geçici dizinler silinir.
+gen_keys() {
+    local f
+    rm -rf -- "$keydir"/.gen.* 2>/dev/null || true
+    gen_tmp="${keydir}/.gen.$$"
+    mkdir -- "$gen_tmp"
+    trap 'rm -rf -- "$gen_tmp"' EXIT
+    cat > "$gen_tmp/ext.cnf" <<'EOF'
 [v3_mok]
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = codeSigning
 subjectKeyIdentifier = hash
 EOF
-    openssl req -new -newkey rsa:2048 -nodes -keyout "$key" -out "$work/req.csr" \
-        -subj "/CN=GuvenOS MOK ${HOSTNAME:-host}-$(openssl rand -hex 4)"
-    openssl x509 -req -in "$work/req.csr" -signkey "$key" -sha256 -days 3650 \
-        -set_serial "0x$(openssl rand -hex 8)" -extfile "$work/ext.cnf" -extensions v3_mok \
-        -out "$crt"
-    openssl x509 -in "$crt" -outform DER -out "$cer"
-    chmod 0600 -- "$key" "$crt" "$cer"
+    openssl req -new -newkey rsa:2048 -nodes -keyout "$gen_tmp/MOK.key" -out "$gen_tmp/req.csr" \
+        -subj "/CN=GuvenOS MOK ${HOSTNAME:-host}-$(openssl rand -hex 4)" >/dev/null 2>&1
+    openssl x509 -req -in "$gen_tmp/req.csr" -signkey "$gen_tmp/MOK.key" -sha256 -days 3650 \
+        -set_serial "0x$(openssl rand -hex 8)" -extfile "$gen_tmp/ext.cnf" -extensions v3_mok \
+        -out "$gen_tmp/MOK.crt"
+    openssl x509 -in "$gen_tmp/MOK.crt" -outform DER -out "$gen_tmp/MOK.cer"
+    for f in MOK.crt MOK.cer MOK.key; do
+        chmod 0600 -- "$gen_tmp/$f"
+    done
+    mv -f -- "$gen_tmp/MOK.crt" "$crt"
+    mv -f -- "$gen_tmp/MOK.cer" "$cer"
+    mv -f -- "$gen_tmp/MOK.key" "$key"
+    rm -rf -- "$gen_tmp"
+    gen_tmp=""
+    trap - EXIT
+}
+
+if [[ ! -e "$key" ]]; then
+    echo "guvenos-sb-sync: bu makine için MOK anahtarı üretiliyor..."
+    gen_keys
 fi
-[[ -e "$crt" && -e "$cer" ]] || die "$keydir içinde MOK.crt/MOK.cer eksik; anahtarı kontrol edin"
+[[ -e "$crt" && -e "$cer" ]] || die "$keydir içinde MOK.crt/MOK.cer eksik; $key silinip tekrar çalıştırılabilir"
 
 if [[ -z "$esp" ]]; then
     esp="$(bootctl --print-esp-path 2>/dev/null || true)"
@@ -123,9 +143,41 @@ while IFS= read -r -d '' k; do
 done < <(find "$esp" -mindepth 3 -maxdepth 3 -not -path "$esp/EFI/*" -type f \
             \( -name linux -o -name 'vmlinuz*' \) -print0)
 
-# NVRAM: GuvenOS girişini ekle/öne al; imzasız systemd-boot girişini bu ESP için kaldır.
+# efibootmgr yol biçimini sürüme göre basar: "\EFI\..." ya da "/\EFI\...". Her iki biçimi,
+# ayraçları ve büyük/küçük harfi normalize ederek karşılaştırırız.
+norm_path() {
+    local p="$1"
+    p="${p//\//\\}"
+    while [[ "$p" == \\* ]]; do
+        p="${p#\\}"
+    done
+    printf '%s' "${p,,}"
+}
+
+# Verilen efibootmgr -v çıktısında, BU ESP'nin partuuid'sine bağlı ve yolu $2 olan girişlerin
+# numaralarını basar. Partuuid eşleşmesi zorunludur: başka bir diskteki ya da ESP'deki
+# girişlere dokunulmaz.
+entries_for() {  # LISTING YOL
+    local listing="$1" want line num path
+    # Regex değişkende: [[ ]] içinde çıplak ")" ayrıştırıcıyı bozar.
+    local re_boot='^Boot([0-9A-Fa-f]{4})' re_file='File\(([^)]*)\)'
+    want="$(norm_path "$2")"
+    while IFS= read -r line; do
+        [[ "$line" =~ $re_boot ]] || continue
+        num="${BASH_REMATCH[1]}"
+        [[ "${line,,}" == *"${partuuid,,}"* ]] || continue
+        [[ "$line" =~ $re_file ]] || continue
+        path="$(norm_path "${BASH_REMATCH[1]}")"
+        if [[ "$path" == "$want" ]]; then
+            printf '%s\n' "$num"
+        fi
+    done <<<"$listing"
+    return 0
+}
+
+# NVRAM: GuvenOS girişini ekle/öne al; bu ESP'nin imzasız systemd-boot girişini kaldır.
 sync_nvram() {
-    local src pkname partn partuuid dev listing existing o
+    local src pkname partn dev listing existing o num
     local -a ords=() new=()
 
     command -v efibootmgr >/dev/null || { warn "efibootmgr yok; NVRAM atlandı"; return 1; }
@@ -137,19 +189,24 @@ sync_nvram() {
     dev="/dev/${pkname}"
 
     listing="$(efibootmgr -v)" || return 1
-    existing="$(grep -E '^Boot[0-9A-Fa-f]{4}\*? +'"$label" <<<"$listing" \
-        | grep -iF "File(${loader_guvenos})" \
-        | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/' | head -n1 || true)"
+    existing="$(entries_for "$listing" "$loader_guvenos" | head -n1 || true)"
     if [[ -z "$existing" ]]; then
         efibootmgr --create --disk "$dev" --part "$partn" --label "$label" --loader "$loader_guvenos" >/dev/null || return 1
         listing="$(efibootmgr -v)" || return 1
-        existing="$(grep -E '^Boot[0-9A-Fa-f]{4}\*? +'"$label" <<<"$listing" \
-            | grep -iF "File(${loader_guvenos})" \
-            | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/' | head -n1 || true)"
+        existing="$(entries_for "$listing" "$loader_guvenos" | head -n1 || true)"
         [[ -n "$existing" ]] || return 1
     fi
 
-    # BootOrder: GuvenOS başa, diğer girişler sırasıyla arkada.
+    # Bu ESP'nin imzasız systemd-boot girişi firmware tarafından reddedilir; önce kaldır.
+    while read -r num; do
+        [[ -n "$num" ]] || continue
+        efibootmgr -b "$num" -B >/dev/null || return 1
+    done < <(entries_for "$listing" "$loader_systemd")
+
+    # BootOrder silmelerden sonra yeniden okunur: GuvenOS başa, diğerleri sırasıyla arkada.
+    listing="$(efibootmgr -v)" || return 1
+    existing="$(entries_for "$listing" "$loader_guvenos" | head -n1 || true)"
+    [[ -n "$existing" ]] || return 1
     o="$(sed -n 's/^BootOrder: //p' <<<"$listing")"
     IFS=',' read -r -a ords <<<"$o" || true
     new=("$existing")
@@ -157,13 +214,6 @@ sync_nvram() {
         [[ "$o" == "$existing" ]] || new+=("$o")
     done
     efibootmgr -o "$(IFS=,; echo "${new[*]}")" >/dev/null || return 1
-
-    # Bu ESP'nin imzasız systemd-boot girişi firmware tarafından reddedilir; kaldır.
-    while read -r num; do
-        [[ -n "$num" ]] || continue
-        efibootmgr -b "$num" -B >/dev/null || return 1
-    done < <(grep -iF "$partuuid" <<<"$listing" | grep -iF "File(${loader_systemd})" \
-        | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/' || true)
 }
 
 if (( do_nvram )); then
