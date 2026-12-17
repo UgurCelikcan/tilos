@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
-# guvenos-post-install: archinstall, kurulum hedefinde (chroot içinde) genfstab'dan ÖNCE çalıştırır.
+# tilos-post-install: archinstall, kurulum hedefinde (chroot içinde) genfstab'dan ÖNCE çalıştırır.
 # Yapılanlar: canlı depo ayarının temizlenmesi, Secure Boot eşitlemesi (ESP), zsh ve ~/.zshrc,
 # konsol fontu, /etc/issue ve konsol paleti. Secure Boot kurulamazsa kurulum başarısız olmaz; uyarı verilir.
 set -uo pipefail
 
 esp_default=/boot
-warn() { echo "guvenos-post-install: UYARI: $*" >&2; }
-info() { echo "guvenos-post-install: $*"; }
+warn() { echo "tilos-post-install: UYARI: $*" >&2; }
+info() { echo "tilos-post-install: $*"; }
 
-# 1) Canlı ortamın [guvenos] deposu hedefte yoktur (yolu /usr/share/guvenos/repo canlı ISO'dadır).
-if [[ -f /etc/pacman.conf ]] && grep -q '^\[guvenos\]' /etc/pacman.conf; then
+# 1) Canlı ortamın [tilos] deposu hedefte yoktur (yolu /usr/share/tilos/repo canlı ISO'dadır).
+if [[ -f /etc/pacman.conf ]] && grep -q '^\[tilos\]' /etc/pacman.conf; then
     tmp="$(mktemp /etc/pacman.conf.XXXXXX)"
     awk 'BEGIN { skip = 0 }
-         /^\[/ { skip = ($0 == "[guvenos]") }
+         /^\[/ { skip = ($0 == "[tilos]") }
          !skip { print }' /etc/pacman.conf > "$tmp"
     cat "$tmp" > /etc/pacman.conf && rm -f -- "$tmp"
-    info "[guvenos] deposu hedef pacman.conf'tan çıkarıldı."
+    info "[tilos] deposu hedef pacman.conf'tan çıkarıldı."
 fi
 
 # 2) Secure Boot: ESP'yi bul ve makine anahtarıyla eşitle. Önyükleyici systemd-boot değilse uyar.
 esp="$(bootctl --print-esp-path 2>/dev/null || true)"
 [[ -n "$esp" ]] || esp="$esp_default"
-if [[ -x /usr/bin/guvenos-sb-sync ]]; then
-    /usr/bin/guvenos-sb-sync --esp "$esp"
+if [[ -x /usr/bin/tilos-sb-sync ]]; then
+    /usr/bin/tilos-sb-sync --esp "$esp"
     rc=$?
     case "$rc" in
         0) info "Secure Boot zinciri ESP ($esp) üzerinde hazırlandı." ;;
         3) warn "Önyükleyici systemd-boot değil; Secure Boot çalışmaz. Kurulumda systemd-boot seçin." ;;
-        *) warn "Secure Boot ayarlanamadı (çıkış $rc). Kurulu sistemde 'sudo guvenos-sb-sync' komutunu çalıştırın." ;;
+        *) warn "Secure Boot ayarlanamadı (çıkış $rc). Kurulu sistemde 'sudo tilos-sb-sync' komutunu çalıştırın." ;;
     esac
 fi
 
@@ -38,14 +38,14 @@ if [[ ! -e /etc/vconsole.conf ]] || ! grep -q '^FONT=' /etc/vconsole.conf; then
 fi
 
 # 4) /etc/issue: renkli açılış mesajı (filesystem paketinin dosyası üzerine yazılır).
-if [[ -r /usr/share/guvenos-shell/issue ]]; then
-    install -m 0644 /usr/share/guvenos-shell/issue /etc/issue
+if [[ -r /usr/share/tilos-shell/issue ]]; then
+    install -m 0644 /usr/share/tilos-shell/issue /etc/issue
 fi
 
 # 5) Konsol paleti her açılışta uygulanır.
 install -d -m 0755 /etc/systemd/system/multi-user.target.wants
-ln -sf /usr/lib/systemd/system/guvenos-tty-palette.service \
-    /etc/systemd/system/multi-user.target.wants/guvenos-tty-palette.service
+ln -sf /usr/lib/systemd/system/tilos-tty-palette.service \
+    /etc/systemd/system/multi-user.target.wants/tilos-tty-palette.service
 
 # 6) zsh: yeni kullanıcılar için /etc/skel ve varsayılan kabuk; zaten var olan kullanıcılar için kendileri.
 if [[ -x /usr/bin/zsh ]]; then

@@ -1,29 +1,29 @@
 #!/bin/bash
 # kernel-install eklentisi: yeni çekirdek ESP'ye yazıldıktan sonra imzalar.
 # 95 numara, 90-loaderentry'nin çekirdeği kopyaladığı sıradan sonra çalışır.
-# Anahtar yoksa çıkar; eksik kalanı guvenos-sb-sync sonra imzalar.
+# Anahtar yoksa çıkar; eksik kalanı tilos-sb-sync sonra imzalar.
 # Kullanım (kernel-install): $1=komut $2=sürüm $3=girdi dizini $4=çekirdek imajı
 set -euo pipefail
 
 [[ "${1:-}" == add ]] || exit 0
 
-key=/etc/guvenos-secureboot/MOK.key
-crt=/etc/guvenos-secureboot/MOK.crt
+key=/etc/tilos-secureboot/MOK.key
+crt=/etc/tilos-secureboot/MOK.crt
 [[ -e "$key" && -e "$crt" ]] || exit 0
 
 dir="${KERNEL_INSTALL_ENTRY_DIR_ABS:-${3:-}}"
 kernel="${dir}/linux"
 if [[ -z "$dir" || ! -f "$kernel" ]]; then
-    echo "guvenos: imzalanacak çekirdek bulunamadı: $kernel (guvenos-sb-sync sonra deneyecek)" >&2
+    echo "tilos: imzalanacak çekirdek bulunamadı: $kernel (tilos-sb-sync sonra deneyecek)" >&2
     exit 0
 fi
 
 sbverify --cert "$crt" "$kernel" >/dev/null 2>&1 && exit 0
 
-tmp="${dir}/.linux.guvenos.tmp"
+tmp="${dir}/.linux.tilos.tmp"
 if ! sbsign --key "$key" --cert "$crt" --output "$tmp" "$kernel"; then
     rm -f -- "$tmp"
-    echo "guvenos: çekirdek imzalanamadı: $kernel" >&2
+    echo "tilos: çekirdek imzalanamadı: $kernel" >&2
     exit 1
 fi
 mv -f -- "$tmp" "$kernel"

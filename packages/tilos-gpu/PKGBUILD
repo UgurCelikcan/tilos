@@ -1,0 +1,16 @@
+# TILOS ekran kartı yardımcısı: lspci ile algılar, sürücüyü önerir ve kurar (ayrıntı: tilos-gpu --help).
+pkgname=tilos-gpu
+pkgver=2.0
+pkgrel=1
+pkgdesc='TILOS ekran karti algilama ve surucu kurulum yardimcisi (Turkce cikti)'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('pciutils' 'pacman' 'sudo' 'git' 'mesa' 'vulkan-nouveau' 'vulkan-intel' 'intel-media-driver'
+         'vulkan-radeon' 'nvidia-prime')
+source=('tilos-gpu')
+sha256sums=('SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/tilos-gpu" "${pkgdir}/usr/bin/tilos-gpu"
+}

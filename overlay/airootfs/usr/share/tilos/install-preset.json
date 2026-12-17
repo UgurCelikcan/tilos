@@ -1,5 +1,5 @@
 {
-    "hostname": "guvenos",
+    "hostname": "tilos",
     "locale_config": {
         "kb_layout": "trq",
         "sys_lang": "en_US.UTF-8",
@@ -13,11 +13,11 @@
         "removable": true
     },
     "packages": [
-        "guvenos-secureboot",
-        "guvenos-gpu",
-        "guvenos-shell"
+        "tilos-secureboot",
+        "tilos-gpu",
+        "tilos-shell"
     ],
     "custom_commands": [
-        "/usr/bin/guvenos-post-install"
+        "/usr/bin/tilos-post-install"
     ]
 }

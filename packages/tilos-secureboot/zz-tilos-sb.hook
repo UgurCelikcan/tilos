@@ -4,9 +4,9 @@ Operation = Upgrade
 Type = Path
 Target = usr/lib/systemd/boot/efi/systemd-bootx64.efi
 Target = usr/lib/modules/*/vmlinuz
-Target = usr/share/guvenos-secureboot/*
+Target = usr/share/tilos-secureboot/*
 
 [Action]
-Description = GuvenOS Secure Boot dosyalarını ESP'ye eşitle...
+Description = TILOS Secure Boot dosyalarını ESP'ye eşitle...
 When = PostTransaction
-Exec = /usr/bin/guvenos-sb-sync --if-configured
+Exec = /usr/bin/tilos-sb-sync --if-configured

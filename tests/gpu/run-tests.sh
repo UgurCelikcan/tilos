@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# guvenos-gpu için sahte lspci çıktılarıyla beklenen öneriyi denetler. Hiçbir paket kurulmaz.
+# tilos-gpu için sahte lspci çıktılarıyla beklenen öneriyi denetler. Hiçbir paket kurulmaz.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "$0")" && pwd)"
-G="${here}/../../packages/guvenos-gpu/guvenos-gpu"
+G="${here}/../../packages/tilos-gpu/tilos-gpu"
 fail=0
 expect() {  # DOSYA DESEN [DESEN...]: çıktı her desene uymalı
     local f="$1" out; shift
-    out="$(GUVENOS_LSPCI_FILE="${here}/${f}.txt" "$G" --list 2>&1)" || { echo "FAIL ${f}: çıkış kodu sıfır değil"; fail=1; return; }
+    out="$(TILOS_LSPCI_FILE="${here}/${f}.txt" "$G" --list 2>&1)" || { echo "FAIL ${f}: çıkış kodu sıfır değil"; fail=1; return; }
     for pat in "$@"; do
         if ! grep -qF -- "$pat" <<<"$out"; then
             echo "FAIL ${f}: beklenen metin yok: ${pat}"; fail=1

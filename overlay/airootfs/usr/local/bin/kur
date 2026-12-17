@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# kur: GuvenOS kurulumu. archinstall'ın normal etkileşimli menüsünü, GuvenOS önayarlarıyla açar.
+# kur: TILOS kurulumu. archinstall'ın normal etkileşimli menüsünü, TILOS önayarlarıyla açar.
 # Disk, kullanıcı ve parola önayarda yoktur: hepsi menüde seçilir.
 set -euo pipefail
 
-preset=/usr/share/guvenos/install-preset.json
+preset=/usr/share/tilos/install-preset.json
 
 die() { echo "kur: HATA: $*" >&2; exit 1; }
 warn() { echo "kur: UYARI: $*" >&2; }
@@ -13,7 +13,7 @@ command -v archinstall >/dev/null || die "archinstall yok"
 [[ -r "$preset" ]] || die "önayar yok: $preset"
 
 if [[ ! -d /sys/firmware/efi ]]; then
-    warn "Bu sistem UEFI modunda açılmadı. GuvenOS Secure Boot UEFI gerektirir; BIOS'ta UEFI modunu açın."
+    warn "Bu sistem UEFI modunda açılmadı. TILOS Secure Boot UEFI gerektirir; BIOS'ta UEFI modunu açın."
     read -r -p "BIOS modunda devam edilsin mi (Secure Boot olmadan)? [e/H]: " ans || ans=""
     case "$ans" in
         e|E|y|Y|evet) ;;

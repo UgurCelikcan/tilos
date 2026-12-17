@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# guvenos-gpu: ekran kartlarını algılar, uygun sürücüyü önerir ve isteğe bağlı olarak kurar.
+# tilos-gpu: ekran kartlarını algılar, uygun sürücüyü önerir ve isteğe bağlı olarak kurar.
 #
 # Kullanım:
-#   guvenos-gpu            algıla, öner, sor, kur
-#   guvenos-gpu --list     yalnızca algıla ve öner (değişiklik yok)
-#   guvenos-gpu --dry-run  kurulacak paketleri ve komutları göster (değişiklik yok)
+#   tilos-gpu            algıla, öner, sor, kur
+#   tilos-gpu --list     yalnızca algıla ve öner (değişiklik yok)
+#   tilos-gpu --dry-run  kurulacak paketleri ve komutları göster (değişiklik yok)
 #
 # NVIDIA kart ailesi PCI cihaz kimliğine göre seçilir (NVIDIA "Current NVIDIA GPUs" listesi,
 # sürüm 580.126.09 ve 470.256.02 belgeleri):
@@ -28,17 +28,17 @@ case "${1:-}" in
     -h|--help)
         sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
         exit 0 ;;
-    *) echo "guvenos-gpu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+    *) echo "tilos-gpu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
 esac
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'UYARI: %s\n' "$*" >&2; }
 die() { printf 'HATA: %s\n' "$*" >&2; exit 1; }
 
-# lspci çıktısı. Test için GUVENOS_LSPCI_FILE, bir dosyadan okunmasını sağlar.
+# lspci çıktısı. Test için TILOS_LSPCI_FILE, bir dosyadan okunmasını sağlar.
 read_lspci() {
-    if [[ -n "${GUVENOS_LSPCI_FILE:-}" ]]; then
-        cat -- "$GUVENOS_LSPCI_FILE"
+    if [[ -n "${TILOS_LSPCI_FILE:-}" ]]; then
+        cat -- "$TILOS_LSPCI_FILE"
     else
         command -v lspci >/dev/null || die "lspci yok; 'pciutils' paketini kurun"
         lspci -nn
@@ -102,7 +102,7 @@ if [[ "$mode" == install ]]; then
     (( EUID != 0 )) || { echo "HATA: root olarak çalıştırmayın; AUR derlemesi normal kullanıcıdan yapılır. Pacman adımları sudo ister." >&2; exit 1; }
 fi
 
-say "GuvenOS ekran kartı algılama"
+say "TILOS ekran kartı algılama"
 say "------------------------------"
 if (( ${#gpus[@]} == 0 )); then
     say "Ekran kartı bulunamadı (lspci sınıf 03xx kaydı yok). Değişiklik yapılmadı."
@@ -245,7 +245,7 @@ fi
 
 # 2) AUR paketleri: önce derlenir, sonra kurulur. Derleme normal kullanıcıdadır.
 if (( ${#aur[@]} )); then
-    workdir="${XDG_CACHE_HOME:-$HOME/.cache}/guvenos-gpu"
+    workdir="${XDG_CACHE_HOME:-$HOME/.cache}/tilos-gpu"
     mkdir -p -- "$workdir"
     built=()
     for pkg in "${aur[@]}"; do
@@ -253,7 +253,7 @@ if (( ${#aur[@]} )); then
         rm -rf -- "$dir"
         say ""
         say "AUR paketi: $pkg"
-        say "  Bu paket AUR'da kullanıcılar tarafından gönderilmiştir; GuvenOS ekibi incelemez."
+        say "  Bu paket AUR'da kullanıcılar tarafından gönderilmiştir; TILOS ekibi incelemez."
         say "  Kaynak: https://aur.archlinux.org/${pkg}.git"
         git clone --quiet -- "https://aur.archlinux.org/${pkg}.git" "$dir"
         say "----- PKGBUILD başlangıcı -----"

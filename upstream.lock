@@ -1,6 +1,6 @@
 # Sabitlenmiş dış kaynaklar. Bash ile source edilir; değerler tırnaklı ve boşluksuz tutulur.
 # Bir değer değişirse patch'lerin hâlâ uyduğu test edilmelidir.
-# Debian shim paketlerinin URL'leri ve SHA256'ları packages/guvenos-secureboot/PKGBUILD içinde tutulur.
+# Debian shim paketlerinin URL'leri ve SHA256'ları packages/tilos-secureboot/PKGBUILD içinde tutulur.
 
 # archiso: releng profili ve mkarchiso. Tag v92 bir annotated tag; derleme commit'e sabitlenir.
 ARCHISO_REPO_URL="https://gitlab.archlinux.org/archlinux/archiso.git"

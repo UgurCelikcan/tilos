@@ -40,7 +40,7 @@ subjectKeyIdentifier = hash
 EOF
 
 openssl req -new -newkey rsa:2048 -nodes -keyout iso-MOK.key -out "$work/req.csr" \
-    -subj "/CN=GuvenOS ISO Secure Boot MOK"
+    -subj "/CN=TILOS ISO Secure Boot MOK"
 chmod 0600 -- iso-MOK.key
 
 openssl x509 -req -in "$work/req.csr" -signkey iso-MOK.key -sha256 -days 3650 \

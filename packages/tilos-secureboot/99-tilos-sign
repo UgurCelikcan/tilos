@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# mkinitcpio post hook: çekirdek veya UKI üretildiğinde GuvenOS anahtarıyla imzalar.
+# mkinitcpio post hook: çekirdek veya UKI üretildiğinde TILOS anahtarıyla imzalar.
 # mkinitcpio(8) argümanları: $1 çekirdek, $2 initramfs, $3 UKI (varsa). KERNELDESTINATION ortam değişkeni.
 # Anahtar yoksa hiçbir şey yapmaz. Yazma atomiktir: geçici dosya imzalanır, sonra adı değiştirilir.
 # Yalnızca /boot ve /efi altındaki dosyalar imzalanır; paketin kendi dosyalarına dokunulmaz.
-# kernel-install mkinitcpio'yu çağırdığında post hook'lar çalışmaz; o yol 95-guvenos-sign ile kapsanır.
+# kernel-install mkinitcpio'yu çağırdığında post hook'lar çalışmaz; o yol 95-tilos-sign ile kapsanır.
 set -euo pipefail
 
-key=/etc/guvenos-secureboot/MOK.key
-crt=/etc/guvenos-secureboot/MOK.crt
+key=/etc/tilos-secureboot/MOK.key
+crt=/etc/tilos-secureboot/MOK.crt
 [[ -r "$key" && -r "$crt" ]] || exit 0
 
 sign_one() {
@@ -20,20 +20,20 @@ sign_one() {
     if sbverify --cert "$crt" "$f" >/dev/null 2>&1; then
         return 0
     fi
-    tmp="$(dirname -- "$f")/.$(basename -- "$f").guvenos.tmp"
+    tmp="$(dirname -- "$f")/.$(basename -- "$f").tilos.tmp"
     rm -f -- "$tmp"
     if ! sbsign --key "$key" --cert "$crt" --output "$tmp" "$f"; then
         rm -f -- "$tmp"
-        echo "99-guvenos-sign: HATA: imzalanamadı: $f" >&2
+        echo "99-tilos-sign: HATA: imzalanamadı: $f" >&2
         exit 1
     fi
     if ! sbverify --cert "$crt" "$tmp" >/dev/null 2>&1; then
         rm -f -- "$tmp"
-        echo "99-guvenos-sign: HATA: imzalı dosya doğrulanamadı: $f" >&2
+        echo "99-tilos-sign: HATA: imzalı dosya doğrulanamadı: $f" >&2
         exit 1
     fi
     mv -f -- "$tmp" "$f"
-    echo "99-guvenos-sign: imzalandı: $f"
+    echo "99-tilos-sign: imzalandı: $f"
 }
 
 sign_one "${1:-}"

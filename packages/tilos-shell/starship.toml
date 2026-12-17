@@ -1,4 +1,4 @@
-# GuvenOS istemi (renkli). Nerd Font simgeleri kullanır; konsolda starship-tty.toml seçilir.
+# TILOS istemi (renkli). Nerd Font simgeleri kullanır; konsolda starship-tty.toml seçilir.
 add_newline = true
 format = """
 $username$directory$git_branch$git_status$cmd_duration$status$line_break$time$character"""

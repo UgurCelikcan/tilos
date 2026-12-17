@@ -1,0 +1,12 @@
+[Unit]
+Description=TILOS konsol renk paleti
+After=systemd-vconsole-setup.service
+ConditionPathExists=/usr/share/tilos-shell/tty-palette
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/setvtrgb /usr/share/tilos-shell/tty-palette
+
+[Install]
+WantedBy=multi-user.target

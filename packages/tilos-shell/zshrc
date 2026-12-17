@@ -1,14 +1,14 @@
-# GuvenOS kabuk yapılandırması. Kullanıcının ~/.zshrc dosyası yalnızca bunu source eder;
+# TILOS kabuk yapılandırması. Kullanıcının ~/.zshrc dosyası yalnızca bunu source eder;
 # kendi ayarlarını dosyanın altına ekleyebilir. Bu dosya yalnızca etkileşimli kabukta çalışır.
 [[ -o interactive ]] || return 0
 
-GUVENOS_SHELL_DIR=/usr/share/guvenos-shell
+TILOS_SHELL_DIR=/usr/share/tilos-shell
 
 # Konsol (TERM=linux) Nerd Font simgelerini gösteremez: düz sembollü istem seçilir.
 if [[ "$TERM" == linux ]]; then
-    export STARSHIP_CONFIG="$GUVENOS_SHELL_DIR/starship-tty.toml"
+    export STARSHIP_CONFIG="$TILOS_SHELL_DIR/starship-tty.toml"
 else
-    export STARSHIP_CONFIG="$GUVENOS_SHELL_DIR/starship.toml"
+    export STARSHIP_CONFIG="$TILOS_SHELL_DIR/starship.toml"
 fi
 
 # Geçmiş: XDG konumunda, tekrarsız ve paylaşımlı.
@@ -49,11 +49,11 @@ done
 unset _gz
 
 # Karşılama: yalnızca etkileşimli giriş kabuğunda ve oturum başına bir kez.
-# Alt kabuklar ve ssh komutları bu koşulu sağlamaz; GUVENOS_WELCOMED ortam değişkeni tekrarı engeller.
-if [[ -o login && -z "${GUVENOS_WELCOMED:-}" && -z "${SSH_ORIGINAL_COMMAND:-}" ]]; then
-    export GUVENOS_WELCOMED=1
+# Alt kabuklar ve ssh komutları bu koşulu sağlamaz; TILOS_WELCOMED ortam değişkeni tekrarı engeller.
+if [[ -o login && -z "${TILOS_WELCOMED:-}" && -z "${SSH_ORIGINAL_COMMAND:-}" ]]; then
+    export TILOS_WELCOMED=1
     if (( $+commands[fastfetch] )); then
-        fastfetch --logo "$GUVENOS_SHELL_DIR/logo.txt" --logo-type file 2>/dev/null
+        fastfetch --logo "$TILOS_SHELL_DIR/logo.txt" --logo-type file 2>/dev/null
     fi
     if [[ -e /run/archiso ]]; then
         print -P "%F{cyan}Kurulum için:%f %F{green}kur%f   (Wi-Fi için: iwctl)"

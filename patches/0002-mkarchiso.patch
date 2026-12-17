@@ -6,14 +6,14 @@ index c5ca4b5..ef843b7 100755
      _msg_info "Done!"
  }
  
-+# GuvenOS: sign the kernels in boot_dir with the ISO's MOK key (GUVENOS_MOK_KEY, GUVENOS_MOK_CRT).
++# TILOS: sign the kernels in boot_dir with the ISO's MOK key (TILOS_MOK_KEY, TILOS_MOK_CRT).
 +# Runs before the kernel is copied to the ISO 9660 tree and the FAT image.
-+_guvenos_sign_boot() {
++_tilos_sign_boot() {
 +    local kernel
 +    local -a kernels=()
 +
-+    [[ -n "${GUVENOS_MOK_KEY:-}" && -n "${GUVENOS_MOK_CRT:-}" ]] \
-+        || _msg_error "GUVENOS_MOK_KEY and GUVENOS_MOK_CRT must be set" 1
++    [[ -n "${TILOS_MOK_KEY:-}" && -n "${TILOS_MOK_CRT:-}" ]] \
++        || _msg_error "TILOS_MOK_KEY and TILOS_MOK_CRT must be set" 1
 +    _msg_info "Signing kernels for Secure Boot..."
 +    for kernel in "${boot_dir}/vmlinuz-"*; do
 +        [[ -e "${kernel}" ]] || continue
@@ -21,9 +21,9 @@ index c5ca4b5..ef843b7 100755
 +    done
 +    (( ${#kernels[@]} )) || _msg_error "No vmlinuz-* found in '${boot_dir}'" 1
 +    for kernel in "${kernels[@]}"; do
-+        sbsign --key "${GUVENOS_MOK_KEY}" --cert "${GUVENOS_MOK_CRT}" --output "${kernel}.signed" "${kernel}"
++        sbsign --key "${TILOS_MOK_KEY}" --cert "${TILOS_MOK_CRT}" --output "${kernel}.signed" "${kernel}"
 +        mv -- "${kernel}.signed" "${kernel}"
-+        sbverify --cert "${GUVENOS_MOK_CRT}" "${kernel}"
++        sbverify --cert "${TILOS_MOK_CRT}" "${kernel}"
 +    done
 +    _msg_info "Done!"
 +}
@@ -35,31 +35,31 @@ index c5ca4b5..ef843b7 100755
      return 1
  }
  
-+# GuvenOS: x64 Secure Boot chain. shim is BOOTx64.EFI, the systemd-boot binary signed with the ISO key is
++# TILOS: x64 Secure Boot chain. shim is BOOTx64.EFI, the systemd-boot binary signed with the ISO key is
 +# grubx64.efi (shim looks for that name), MokManager sits beside shim. The DER certificate is for enrollment.
-+_guvenos_copy_secureboot_chain() {
++_tilos_copy_secureboot_chain() {
 +    local sdboot="${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
 +    local sdboot_signed="${work_dir}/systemd-bootx64.efi.signed"
 +    local sections
 +
-+    [[ -n "${GUVENOS_MOK_KEY:-}" && -n "${GUVENOS_MOK_CRT:-}" ]] \
-+        || _msg_error "GUVENOS_MOK_KEY and GUVENOS_MOK_CRT must be set" 1
-+    [[ -n "${GUVENOS_SHIM_DIR:-}" && -e "${GUVENOS_SHIM_DIR}/shimx64.efi" && -e "${GUVENOS_SHIM_DIR}/mmx64.efi" ]] \
-+        || _msg_error "GUVENOS_SHIM_DIR must contain shimx64.efi and mmx64.efi" 1
++    [[ -n "${TILOS_MOK_KEY:-}" && -n "${TILOS_MOK_CRT:-}" ]] \
++        || _msg_error "TILOS_MOK_KEY and TILOS_MOK_CRT must be set" 1
++    [[ -n "${TILOS_SHIM_DIR:-}" && -e "${TILOS_SHIM_DIR}/shimx64.efi" && -e "${TILOS_SHIM_DIR}/mmx64.efi" ]] \
++        || _msg_error "TILOS_SHIM_DIR must contain shimx64.efi and mmx64.efi" 1
 +
 +    # shim refuses a loader without a .sbat section
 +    sections="$(objdump -h "${sdboot}")"
 +    grep -q '[[:space:]]\.sbat[[:space:]]' <<<"${sections}" \
 +        || _msg_error "'${sdboot}' has no .sbat section; shim would refuse it" 1
 +
-+    sbsign --key "${GUVENOS_MOK_KEY}" --cert "${GUVENOS_MOK_CRT}" --output "${sdboot_signed}" "${sdboot}"
-+    sbverify --cert "${GUVENOS_MOK_CRT}" "${sdboot_signed}"
++    sbsign --key "${TILOS_MOK_KEY}" --cert "${TILOS_MOK_CRT}" --output "${sdboot_signed}" "${sdboot}"
++    sbverify --cert "${TILOS_MOK_CRT}" "${sdboot_signed}"
 +
 +    install -d -m 0755 -- "${isofs_dir}/EFI/BOOT"
 +    install -m 0644 -- "${sdboot_signed}" "${isofs_dir}/EFI/BOOT/grubx64.efi"
-+    install -m 0644 -- "${GUVENOS_SHIM_DIR}/mmx64.efi" "${isofs_dir}/EFI/BOOT/mmx64.efi"
-+    install -m 0644 -- "${GUVENOS_SHIM_DIR}/shimx64.efi" "${isofs_dir}/EFI/BOOT/BOOTx64.EFI"
-+    openssl x509 -in "${GUVENOS_MOK_CRT}" -outform DER -out "${isofs_dir}/EFI/ENROLL-KEY.cer"
++    install -m 0644 -- "${TILOS_SHIM_DIR}/mmx64.efi" "${isofs_dir}/EFI/BOOT/mmx64.efi"
++    install -m 0644 -- "${TILOS_SHIM_DIR}/shimx64.efi" "${isofs_dir}/EFI/BOOT/BOOTx64.EFI"
++    openssl x509 -in "${TILOS_MOK_CRT}" -outform DER -out "${isofs_dir}/EFI/ENROLL-KEY.cer"
 +}
 +
  # Copy UEFI-architecture-specific files
@@ -69,10 +69,10 @@ index c5ca4b5..ef843b7 100755
 -    # Copy systemd-boot EFI binary to the default/fallback boot path
 -    install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
 -        "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
-+    # GuvenOS: the x64 fallback path is the Secure Boot chain (shim, signed loader, MokManager, certificate).
++    # TILOS: the x64 fallback path is the Secure Boot chain (shim, signed loader, MokManager, certificate).
 +    # IA32 keeps the stock systemd-boot binary and is not used for Secure Boot.
 +    if [[ "${target_arch,,}" == 'x64' ]]; then
-+        _guvenos_copy_secureboot_chain
++        _tilos_copy_secureboot_chain
 +    else
 +        install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
 +            "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
@@ -84,7 +84,7 @@ index c5ca4b5..ef843b7 100755
      fi
      _run_once _make_customize_airootfs
      _run_once _copy_boot_out_of_pacstrap_dir
-+    _run_once _guvenos_sign_boot
++    _run_once _tilos_sign_boot
  
      if (( use_stubble )); then
          _run_once _make_stubble_efi

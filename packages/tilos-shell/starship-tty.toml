@@ -1,4 +1,4 @@
-# GuvenOS konsol istemi: Nerd Font gerektirmez (TERM=linux). Renk, 16 renkli konsol paletiyle çalışır.
+# TILOS konsol istemi: Nerd Font gerektirmez (TERM=linux). Renk, 16 renkli konsol paletiyle çalışır.
 add_newline = true
 format = """
 $username$directory$git_branch$git_status$cmd_duration$status$line_break$time$character"""

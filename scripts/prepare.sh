@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Derleme hazırlığı: archiso'yu sabit commit'te alır, yamaları ve overlay'i uygular,
-# GuvenOS paketlerini derleyip yerel [guvenos] deposunu kurar.
+# TILOS paketlerini derleyip yerel [tilos] deposunu kurar.
 # Normal kullanıcı olarak çalıştırın; makepkg root'u reddeder.
 set -euo pipefail
 
@@ -68,10 +68,10 @@ done
 say "overlay kopyalanıyor"
 cp -a -- "${root}/overlay/." "$profile/"
 
-say "GuvenOS paketleri derleniyor"
+say "TILOS paketleri derleniyor"
 install -d -- "$repo" "$pkgs"
-guvenos_pkgs=(guvenos-secureboot guvenos-gpu guvenos-shell)
-for name in "${guvenos_pkgs[@]}"; do
+tilos_pkgs=(tilos-secureboot tilos-gpu tilos-shell)
+for name in "${tilos_pkgs[@]}"; do
     src="${root}/packages/${name}"
     [[ -f "${src}/PKGBUILD" ]] || die "PKGBUILD yok: $src"
     rm -rf -- "${pkgs:?}/${name}"
@@ -83,33 +83,33 @@ for name in "${guvenos_pkgs[@]}"; do
     (( ${#built[@]} == 1 )) || die "${name} paketi bulunamadı veya birden fazla"
     cp -- "${built[0]}" "$repo/"
 done
-rm -f -- "$repo"/guvenos.db* "$repo"/guvenos.files*
+rm -f -- "$repo"/tilos.db* "$repo"/tilos.files*
 shopt -s nullglob
 pkgfiles=("$repo"/*.pkg.tar.zst)
 shopt -u nullglob
-repo-add --quiet "$repo/guvenos.db.tar.zst" "${pkgfiles[@]}"
+repo-add --quiet "$repo/tilos.db.tar.zst" "${pkgfiles[@]}"
 
-# ISO imzalama için shim dosyaları (build.sh GUVENOS_SHIM_DIR olarak kullanır).
+# ISO imzalama için shim dosyaları (build.sh TILOS_SHIM_DIR olarak kullanır).
 install -d -- "${build}/shim"
 shopt -s nullglob
-secure_pkg=("$repo"/guvenos-secureboot-*.pkg.tar.zst)
+secure_pkg=("$repo"/tilos-secureboot-*.pkg.tar.zst)
 shopt -u nullglob
-bsdtar -xf "${secure_pkg[0]}" -C "${build}/shim" usr/share/guvenos-secureboot
+bsdtar -xf "${secure_pkg[0]}" -C "${build}/shim" usr/share/tilos-secureboot
 
-say "[guvenos] deposu ayarlanıyor"
+say "[tilos] deposu ayarlanıyor"
 # pacstrap (derleme) yerel depoyu build/repo üzerinden alır; ISO içindeki kopya yolu farklıdır.
 profile_conf_section() {  # YOL
-    printf '\n[guvenos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$1"
+    printf '\n[tilos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$1"
 }
 profile_conf_section "$repo" >> "$profile/pacman.conf"
-# Canlı sistemde yol /usr/share/guvenos/repo olur; kurulum bu yolu pacstrap'ta kullanır.
-install -d -- "$profile/airootfs/usr/share/guvenos/repo"
-cp -a -- "$repo/." "$profile/airootfs/usr/share/guvenos/repo/"
+# Canlı sistemde yol /usr/share/tilos/repo olur; kurulum bu yolu pacstrap'ta kullanır.
+install -d -- "$profile/airootfs/usr/share/tilos/repo"
+cp -a -- "$repo/." "$profile/airootfs/usr/share/tilos/repo/"
 install -d -- "$profile/airootfs/etc"
 cp -- "$profile/pacman.conf" "$profile/airootfs/etc/pacman.conf"
-# Canlı /etc/pacman.conf'ta [guvenos] yolu ISO içi kopyayı gösterir; derleme yolu değil.
-sed -i -- "s|^Server = file://${repo}\$|Server = file:///usr/share/guvenos/repo|" "$profile/airootfs/etc/pacman.conf"
-grep -q '^Server = file:///usr/share/guvenos/repo$' "$profile/airootfs/etc/pacman.conf" \
+# Canlı /etc/pacman.conf'ta [tilos] yolu ISO içi kopyayı gösterir; derleme yolu değil.
+sed -i -- "s|^Server = file://${repo}\$|Server = file:///usr/share/tilos/repo|" "$profile/airootfs/etc/pacman.conf"
+grep -q '^Server = file:///usr/share/tilos/repo$' "$profile/airootfs/etc/pacman.conf" \
     || die "canlı pacman.conf yolu ayarlanamadı"
 
 say "tamam. Profil: ${profile}"

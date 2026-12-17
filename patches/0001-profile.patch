@@ -56,9 +56,9 @@ index b0479bc..6d5bd14 100644
  gptfdisk
 -grml-zsh-config
  grub
-+guvenos-gpu
-+guvenos-secureboot
-+guvenos-shell
++tilos-gpu
++tilos-secureboot
++tilos-shell
  hdparm
  hyperv
  intel-ucode
@@ -93,10 +93,10 @@ index f005b01..a663a27 100644
 -iso_label="ARCH_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 -iso_publisher="Arch Linux <https://archlinux.org>"
 -iso_application="Arch Linux Live/Rescue DVD"
-+iso_name="GuvenOS"
-+iso_label="GUVENOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-+iso_publisher="GuvenOS (resmi degil, Arch Linux tabanli)"
-+iso_application="GuvenOS Live (Arch Linux tabanli)"
++iso_name="TILOS"
++iso_label="TILOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
++iso_publisher="TILOS (resmi degil, Arch Linux tabanli)"
++iso_application="TILOS Live (Arch Linux tabanli)"
  iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
  install_dir="arch"
  bootmodes=('bios.syslinux'

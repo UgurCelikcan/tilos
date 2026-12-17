@@ -1,9 +1,9 @@
-# GuvenOS (Secure Boot)
+# TILOS (Secure Boot)
 
-GuvenOS, Arch Linux'un archiso profili üzerine kurulmuş kişisel bir canlı ISO ve kurulum sistemidir.
+TILOS, Arch Linux'un archiso profili üzerine kurulmuş kişisel bir canlı ISO ve kurulum sistemidir.
 Hedef: canlı ISO ve kurulu sistem UEFI Secure Boot **açıkken** açılsın; kullanıcının BIOS'ta Secure Boot'u kapatması gerekmesin.
 
-GuvenOS resmî bir proje değildir. Arch Linux ile veya Arch Linux ekibiyle bir bağlantısı yoktur. Arch Linux'un
+TILOS resmî bir proje değildir. Arch Linux ile veya Arch Linux ekibiyle bir bağlantısı yoktur. Arch Linux'un
 archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
 
 **Durum:** Derleme ve sanal makine testi bu depoyla yapıldı; sonuçlar ve bilinen sınırlar aşağıda. Gerçek donanımda
@@ -14,11 +14,11 @@ denenmedi. Önce sanal makinede deneyin.
 Canlı ISO ve kurulu sistem aynı zinciri kullanır:
 
 1. Firmware, `EFI/BOOT/BOOTx64.EFI` dosyasını açar. Bu, Debian'ın Microsoft imzalı **shim** dosyasıdır.
-2. shim, `grubx64.efi` dosyasını yükler. Bu, **systemd-boot**'un GuvenOS anahtarıyla imzalanmış hâlidir. shim bu dosya adını arar.
+2. shim, `grubx64.efi` dosyasını yükler. Bu, **systemd-boot**'un TILOS anahtarıyla imzalanmış hâlidir. shim bu dosya adını arar.
 3. `mmx64.efi` (MokManager) shim'in yanında durur. Anahtar kayıtlı değilse shim onu açar.
-4. systemd-boot, GuvenOS anahtarıyla imzalanmış çekirdeği ya da UKI'yi açar.
+4. systemd-boot, TILOS anahtarıyla imzalanmış çekirdeği ya da UKI'yi açar.
 
-Kurulu sistemde zincir `ESP/EFI/guvenos/` altındadır. Her makine kendi anahtarını üretir; bu yüzden her makinede
+Kurulu sistemde zincir `ESP/EFI/tilos/` altındadır. Her makine kendi anahtarını üretir; bu yüzden her makinede
 anahtar ayrıca kaydedilir.
 
 ### Ne imzalanır, ne korunur
@@ -58,13 +58,13 @@ Komut:
 ```
 
 `build.sh` sırasıyla şunları yapar: MOK anahtarı yoksa üretir (`scripts/make-keys.sh`), hazırlığı çalıştırır
-(`scripts/prepare.sh`: archiso'yu sabit commit'te alır, yamaları ve `overlay/` dizinini uygular, GuvenOS paketlerini derleyip
-yerel `[guvenos]` deposunu kurar), `mkarchiso`'yu çağırır ve ISO'yu `out/` altına yazar. Sonunda ISO'yu
+(`scripts/prepare.sh`: archiso'yu sabit commit'te alır, yamaları ve `overlay/` dizinini uygular, TILOS paketlerini derleyip
+yerel `[tilos]` deposunu kurar), `mkarchiso`'yu çağırır ve ISO'yu `out/` altına yazar. Sonunda ISO'yu
 `scripts/verify-iso.sh` ile doğrular. `mkarchiso` root gerektirdiği için `sudo` ile çalışır; imzalama değişkenleri
 `sudo env` ile geçirilir.
 
 Sabit dış kaynaklar `upstream.lock` içindedir: archiso deposu ve commit'i. Debian shim paketlerinin URL'leri ve
-SHA256'ları `packages/guvenos-secureboot/PKGBUILD` içindedir.
+SHA256'ları `packages/tilos-secureboot/PKGBUILD` içindedir.
 
 ## Anahtarlar
 
@@ -98,14 +98,14 @@ sudo kur
 ```
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
-Önayar (`/usr/share/guvenos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
-(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `guvenos-secureboot`, `guvenos-gpu`, `guvenos-shell`. Disk,
+Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-shell`. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
 
-Kurulum sonunda `guvenos-post-install` hedef sistemde (genfstab'dan önce) çalışır:
+Kurulum sonunda `tilos-post-install` hedef sistemde (genfstab'dan önce) çalışır:
 
-- canlı ortamın `[guvenos]` deposunu hedef `pacman.conf`'tan çıkarır,
-- `guvenos-sb-sync` ile ESP'yi makine anahtarıyla eşitler,
+- canlı ortamın `[tilos]` deposunu hedef `pacman.conf`'tan çıkarır,
+- `tilos-sb-sync` ile ESP'yi makine anahtarıyla eşitler,
 - zsh'i kurar; kullanıcılara tek satırlık `~/.zshrc` yazar,
 - konsol fontunu ayarlar, `/etc/issue` ve konsol paletini kurar.
 
@@ -113,14 +113,14 @@ Kurulum sonunda `guvenos-post-install` hedef sistemde (genfstab'dan önce) çal�
 
 ## Kurulu sistemde
 
-- `guvenos-sb-sync [--esp YOL] [--no-nvram]`: ESP'yi eşitler, bu makineye ait çekirdek ve UKI'leri imzalar
+- `tilos-sb-sync [--esp YOL] [--no-nvram]`: ESP'yi eşitler, bu makineye ait çekirdek ve UKI'leri imzalar
   (`ESP/EFI/Linux/arch-*.efi`, `ESP/vmlinuz-linux*`, kernel-install düzeninde `ESP/<machine-id>/...`). Başka
   satıcıların dosyalarına dokunmaz. Ayrı bir XBOOTLDR (`/boot` ESP'den ayrı) düzeni desteklenmez ve açıkça reddedilir.
-- `/usr/lib/initcpio/post/99-guvenos-sign`: mkinitcpio bir çekirdek veya UKI ürettiğinde onu imzalar. İmza atomik yazılır.
+- `/usr/lib/initcpio/post/99-tilos-sign`: mkinitcpio bir çekirdek veya UKI ürettiğinde onu imzalar. İmza atomik yazılır.
   Anahtar yoksa bir şey yapmaz.
-- Pacman kancası `zz-guvenos-sb.hook`, mkinitcpio'nun `90-mkinitcpio-install.hook`'undan sonra çalışır. Kurulum ve
-  güncelleme sonrası `guvenos-sb-sync --if-configured` çalıştırır.
-- `95-guvenos-sign.install`: kernel-install ile çekirdek kopyalanınca imzalar.
+- Pacman kancası `zz-tilos-sb.hook`, mkinitcpio'nun `90-mkinitcpio-install.hook`'undan sonra çalışır. Kurulum ve
+  güncelleme sonrası `tilos-sb-sync --if-configured` çalıştırır.
+- `95-tilos-sign.install`: kernel-install ile çekirdek kopyalanınca imzalar.
 
 Kurulu sistemde canlı ISO anahtarını kaldırmak için (isteğe bağlı) `iso-MOK.cer` dosyasıyla:
 
@@ -130,9 +130,9 @@ sudo mokutil --delete /yol/iso-MOK.cer
 
 Komut bir parola ister ve yeniden başlatmada MokManager'da onay gerektirir. Makinenin kendi anahtarı kalır.
 
-### guvenos-gpu
+### tilos-gpu
 
-`guvenos-gpu` ekran kartlarını `lspci -nn` ile algılar ve sürücü önerir:
+`tilos-gpu` ekran kartlarını `lspci -nn` ile algılar ve sürücü önerir:
 
 - Intel: `mesa vulkan-intel intel-media-driver`. AMD: `mesa vulkan-radeon`.
 - NVIDIA, PCI cihaz kimliğine göre: Turing ve sonrası (`>= 0x1e00`) `nvidia-open-dkms` (resmî depo);
@@ -140,15 +140,15 @@ Komut bir parola ister ve yeniden başlatmada MokManager'da onay gerektirir. Mak
   `nvidia-470xx-dkms` ya da `nouveau`; diğer ve bilinmeyenler `nouveau`.
 - Hibrit (iGPU + NVIDIA): `nvidia-prime` eklenir.
 
-Kullanım: `guvenos-gpu --list` (yalnızca algıla), `guvenos-gpu --dry-run` (ne kurulacağını göster), `guvenos-gpu` (kur).
+Kullanım: `tilos-gpu --list` (yalnızca algıla), `tilos-gpu --dry-run` (ne kurulacağını göster), `tilos-gpu` (kur).
 AUR paketleri kullanıcılar tarafından gönderilir: her biri gösterilir ve açık onay ister; derleme normal kullanıcıyla
 yapılır, root ile yapılmaz. Yeni sürücü kurulmadan mevcut sürücü kaldırılmaz.
 
-### guvenos-shell
+### tilos-shell
 
 zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fastfetch, JetBrains Mono Nerd Font,
-Terminus konsol fontu. Ayarlar `/usr/share/guvenos-shell/` altındadır; kullanıcının `~/.zshrc` dosyası yalnızca
-`/usr/share/guvenos-shell/zshrc` dosyasını çağırır, geri kalanını serbestçe düzenleyebilir. Konsolda (TERM=linux)
+Terminus konsol fontu. Ayarlar `/usr/share/tilos-shell/` altındadır; kullanıcının `~/.zshrc` dosyası yalnızca
+`/usr/share/tilos-shell/zshrc` dosyasını çağırır, geri kalanını serbestçe düzenleyebilir. Konsolda (TERM=linux)
 Nerd Font simgesi içermeyen istem kullanılır. Karşılama (fastfetch) yalnızca etkileşimli giriş kabuğunda, oturum başına
 bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
@@ -156,22 +156,22 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 - `scripts/verify-iso.sh ISO`: Shim'in iki Microsoft CA ile imzalı olduğunu, `grubx64.efi`'nin ISO anahtarıyla imzalı ve
   `.sbat` içerdiğini, çekirdeklerin imzalı olduğunu, `shellx64.efi` ve imzasız memtest dosyalarının bulunmadığını,
-  özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[guvenos]` deposunun ISO içinde bulunduğunu denetler.
-- `tests/gpu/run-tests.sh`: `guvenos-gpu` için sahte `lspci` çıktılarıyla öneri denetimi (kartlar: Intel, AMD, NVIDIA
+  özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[tilos]` deposunun ISO içinde bulunduğunu denetler.
+- `tests/gpu/run-tests.sh`: `tilos-gpu` için sahte `lspci` çıktılarıyla öneri denetimi (kartlar: Intel, AMD, NVIDIA
   Turing/Maxwell/Kepler/Fermi, hibrit ve bilinmeyen).
 
 ## Bilinen sınırlar
 
 - Yalnızca **systemd-boot** desteklenir. Kurulum menüsünde başka bir önyükleyici seçilebilir, ama o durumda Secure Boot
   çalışmaz ve kurulum uyarır.
-- NVIDIA sürücüleri (DKMS ve AUR) GuvenOS anahtarıyla imzalanmaz. Secure Boot açıkken çekirdek imzasız modülleri
+- NVIDIA sürücüleri (DKMS ve AUR) TILOS anahtarıyla imzalanmaz. Secure Boot açıkken çekirdek imzasız modülleri
   yüklemez; NVIDIA sürücüsü Secure Boot altında çalışmayabilir. Modül imzalama ayrı bir iştir ve bu depoda yoktur.
 - Bazı yeni bilgisayarlar, özellikle Lenovo modelleri, "Allow Microsoft 3rd Party UEFI CA" gibi bir BIOS ayarı içerir.
   Bu ayar AÇIK olmalıdır; kapalıysa Microsoft'un imzaladığı shim yüklenmez.
 - Makinenin anahtarı kurulu diskte durur ve yalnızca root tarafından okunabilir. Bu, root yetkisi zaten ele geçirmiş
   kötü amaçlı yazılıma karşı koruma sağlamaz.
 - Debian eski `.deb` dosyalarını kaldırır. Derleme shim paketini bulamazsa aynı dosyayı snapshot.debian.org'dan alın
-  veya `packages/guvenos-secureboot/PKGBUILD` içindeki URL ve SHA256 değerlerini güncelleyin.
+  veya `packages/tilos-secureboot/PKGBUILD` içindeki URL ve SHA256 değerlerini güncelleyin.
 - Yalnızca **x86_64**. UEFI bellek testi (memtest86+ EFI) ve edk2 kabuğu kaldırıldı: imzasız oldukları için Secure Boot
   altında açılamazlar. BIOS memtest korunur.
 - archiso ve Arch paketleri değiştiğinde yamalar uyum sağlamayabilir; `upstream.lock` yalnızca belirtilen commit'i tanımlar.

@@ -7,7 +7,7 @@ root="$(cd -- "$(dirname -- "$0")" && pwd)"
 key="${root}/keys/iso-MOK.key"
 crt="${root}/keys/iso-MOK.crt"
 build="${root}/build"
-shim_dir="${build}/shim/usr/share/guvenos-secureboot"
+shim_dir="${build}/shim/usr/share/tilos-secureboot"
 profile="${build}/archiso/configs/releng"
 mkarchiso="${build}/archiso/archiso/mkarchiso"
 work="${build}/work"
@@ -30,9 +30,9 @@ install -d -- "$out"
 label_date="$(date +%Y%m%d-%H%M)"
 # sudo ortam değişkenlerini sıfırlar; imzalama değişkenlerini env ile açıkça geçiriyoruz.
 sudo env \
-    "GUVENOS_MOK_KEY=${key}" \
-    "GUVENOS_MOK_CRT=${crt}" \
-    "GUVENOS_SHIM_DIR=${shim_dir}" \
+    "TILOS_MOK_KEY=${key}" \
+    "TILOS_MOK_CRT=${crt}" \
+    "TILOS_SHIM_DIR=${shim_dir}" \
     "$mkarchiso" -v -w "$work" -o "$out" "$profile"
 sudo chown -R "$(id -u):$(id -g)" -- "$out"
 
