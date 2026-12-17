@@ -1,5 +1,6 @@
 # Sabitlenmiş dış kaynaklar. Bash ile source edilir; değerler tırnaklı ve boşluksuz tutulur.
 # Bir değer değişirse patch'lerin hâlâ uyduğu test edilmelidir.
+# Debian shim paketlerinin URL'leri ve SHA256'ları packages/guvenos-secureboot/PKGBUILD içinde tutulur.
 
 # EndeavourOS ISO profili (patch'ler bu commit'e göre üretildi)
 ISO_REPO_URL="https://github.com/endeavouros-team/EndeavourOS-ISO.git"
@@ -8,10 +9,3 @@ ISO_REPO_COMMIT="1a864d4fd479d7747df991990da75941380139d3"
 # EndeavourOS PKGBUILD deposu (calamares için)
 PKGBUILDS_REPO_URL="https://github.com/endeavouros-team/PKGBUILDS.git"
 PKGBUILDS_REPO_COMMIT="72b56a6d37f5259c52f8e5f09df88202e28745f3"
-
-# Debian shim paketleri (Microsoft tarafından imzalı shimx64.efi ve mmx64.efi)
-DEBIAN_BASE_URL="https://deb.debian.org/debian/"
-SHIM_SIGNED_DEB_PATH="pool/main/s/shim-signed/shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb"
-SHIM_SIGNED_DEB_SHA256="3c802fa303c0e6bf126adee74028d1042e3120360d159c2c05181dc9b2f61005"
-SHIM_HELPERS_DEB_PATH="pool/main/s/shim-helpers-amd64-signed/shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb"
-SHIM_HELPERS_DEB_SHA256="7e950d75d5a40ecc0a99f727452ce35780b47a04d9a2cc3b1ff7c2bb316c033e"

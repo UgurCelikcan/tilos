@@ -1,10 +1,13 @@
 # GuvenOS Secure Boot paketi. Microsoft imzalı shim'i Debian'ın signed paketlerinden alır.
-# Sürümler upstream.lock ile aynı tutulmalıdır.
+# Debian sürümleri kaldırıldığında (eski .deb silinir) aynı dosyayı snapshot.debian.org'dan alın
+# ya da bu dosyadaki URL ve SHA256 değerlerini yeni sürümle güncelleyin.
 pkgname=guvenos-secureboot
 pkgver=1.0
 pkgrel=1
 pkgdesc='GuvenOS Secure Boot zinciri: Microsoft imzali shim, MokManager ve kullanici anahtarli systemd-boot esitlemesi'
 arch=('x86_64')
+# İmzalı EFI dosyaları değiştirilmemeli: strip imzayı bozar.
+options=('!strip' '!debug')
 url=''
 license=('BSD-2-Clause' 'GPL-3.0-or-later')
 depends=('sbsigntools' 'mokutil' 'openssl' 'efibootmgr' 'systemd' 'binutils')
