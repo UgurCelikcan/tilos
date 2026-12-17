@@ -143,36 +143,19 @@ while IFS= read -r -d '' k; do
 done < <(find "$esp" -mindepth 3 -maxdepth 3 -not -path "$esp/EFI/*" -type f \
             \( -name linux -o -name 'vmlinuz*' \) -print0)
 
-# efibootmgr yol biçimini sürüme göre basar: "\EFI\..." ya da "/\EFI\...". Her iki biçimi,
-# ayraçları ve büyük/küçük harfi normalize ederek karşılaştırırız.
-norm_path() {
-    local p="$1"
-    p="${p//\//\\}"
-    while [[ "$p" == \\* ]]; do
-        p="${p#\\}"
-    done
-    printf '%s' "${p,,}"
-}
-
-# Verilen efibootmgr -v çıktısında, BU ESP'nin partuuid'sine bağlı ve yolu $2 olan girişlerin
-# numaralarını basar. Partuuid eşleşmesi zorunludur: başka bir diskteki ya da ESP'deki
-# girişlere dokunulmaz.
+# Verilen efibootmgr -v çıktısında (1. argüman), BU ESP'nin partuuid'sine bağlı ve yolu
+# (2. argüman) içeren girişlerin numaralarını basar. Partuuid eşleşmesi zorunludur: başka bir
+# diskteki ya da ESP'deki girişlere dokunulmaz.
 entries_for() {  # LISTING YOL
-    local listing="$1" want line num path
-    # Regex değişkende: [[ ]] içinde çıplak ")" ayrıştırıcıyı bozar.
-    local re_boot='^Boot([0-9A-Fa-f]{4})' re_file='File\(([^)]*)\)'
-    want="$(norm_path "$2")"
+    # efivar sürümüne göre yol "File(\EFI\...)" veya "/\EFI\..." yazılır; yolun kendisi aranır.
+    local want="${2,,}" line
+    local re_boot='^Boot([0-9A-Fa-f]{4})'
     while IFS= read -r line; do
         [[ "$line" =~ $re_boot ]] || continue
-        num="${BASH_REMATCH[1]}"
-        [[ "${line,,}" == *"${partuuid,,}"* ]] || continue
-        [[ "$line" =~ $re_file ]] || continue
-        path="$(norm_path "${BASH_REMATCH[1]}")"
-        if [[ "$path" == "$want" ]]; then
-            printf '%s\n' "$num"
+        if [[ "${line,,}" == *"${partuuid,,}"* && "${line,,}" == *"$want"* ]]; then
+            printf '%s\n' "${BASH_REMATCH[1]}"
         fi
-    done <<<"$listing"
-    return 0
+    done <<<"$1"
 }
 
 # NVRAM: GuvenOS girişini ekle/öne al; bu ESP'nin imzasız systemd-boot girişini kaldır.
