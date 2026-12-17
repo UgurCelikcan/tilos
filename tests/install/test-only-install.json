@@ -1,0 +1,112 @@
+{
+    "_test_only": "TEST ONLY. Sanal makine kurulum testi için. Disk /dev/vda sanal qcow2 diskidir. Bu dosya ISO'ya girmez.",
+    "archinstall-language": "English",
+    "hostname": "tilos",
+    "locale_config": {
+        "kb_layout": "trq",
+        "sys_lang": "en_US.UTF-8",
+        "sys_enc": "UTF-8",
+        "console_font": "ter-v16n"
+    },
+    "timezone": "Europe/Istanbul",
+    "bootloader_config": {
+        "bootloader": "Systemd-boot",
+        "uki": true,
+        "removable": true
+    },
+    "kernels": [
+        "linux"
+    ],
+    "ntp": true,
+    "packages": [
+        "tilos-secureboot",
+        "tilos-gpu",
+        "tilos-shell"
+    ],
+    "custom_commands": [
+        "/usr/bin/tilos-post-install"
+    ],
+    "profile_config": {
+        "profile": {
+            "main": "Minimal"
+        }
+    },
+    "disk_config": {
+        "config_type": "manual_partitioning",
+        "device_modifications": [
+            {
+                "device": "/dev/vda",
+                "wipe": true,
+                "partitions": [
+                    {
+                        "btrfs": [],
+                        "dev_path": null,
+                        "flags": [
+                            "boot"
+                        ],
+                        "fs_type": "fat32",
+                        "size": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1024
+                        },
+                        "mount_options": [],
+                        "mountpoint": "/boot",
+                        "obj_id": "07a0b4ff-35f1-47cc-852d-7c04dec12b7a",
+                        "start": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1
+                        },
+                        "status": "create",
+                        "type": "primary"
+                    },
+                    {
+                        "btrfs": [],
+                        "dev_path": null,
+                        "flags": [],
+                        "fs_type": "ext4",
+                        "size": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 20480
+                        },
+                        "mount_options": [],
+                        "mountpoint": "/",
+                        "obj_id": "7b2accd7-354a-4d03-9b59-a95d9dd6cb27",
+                        "start": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1025
+                        },
+                        "status": "create",
+                        "type": "primary"
+                    }
+                ]
+            }
+        ]
+    },
+    "users": [
+        {
+            "username": "tester",
+            "!password": "tester-test-only",
+            "groups": [
+                "wheel"
+            ]
+        }
+    ],
+    "silent": true,
+    "no_pkg_lookups": true
+}
