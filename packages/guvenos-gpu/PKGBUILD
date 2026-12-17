@@ -1,0 +1,16 @@
+# GuvenOS ekran kartı yardımcısı: lspci ile algılar, sürücüyü önerir ve kurar (ayrıntı: guvenos-gpu --help).
+pkgname=guvenos-gpu
+pkgver=2.0
+pkgrel=1
+pkgdesc='GuvenOS ekran karti algilama ve surucu kurulum yardimcisi (Turkce cikti)'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('pciutils' 'pacman' 'sudo' 'git' 'mesa' 'vulkan-nouveau' 'vulkan-intel' 'intel-media-driver'
+         'vulkan-radeon' 'nvidia-prime')
+source=('guvenos-gpu')
+sha256sums=('SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/guvenos-gpu" "${pkgdir}/usr/bin/guvenos-gpu"
+}
