@@ -3,9 +3,16 @@
 # Kullanım: guvenos-installer-hook HEDEF_KÖK
 set -euo pipefail
 
-root="${1:-}"
 die() { echo "guvenos-installer-hook: HATA: $*" >&2; exit 1; }
 
+# BIOS kurulumunda hedef GRUB kullanır; GuvenOS zinciri yalnızca UEFI'de geçerlidir.
+# Bu kontrol diğer her şeyden önce yapılır.
+if [[ ! -d /sys/firmware/efi ]]; then
+    echo "guvenos-installer-hook: BIOS modu; Secure Boot kurulumu atlandı (GRUB kullanılır). / BIOS mode; Secure Boot setup skipped."
+    exit 0
+fi
+
+root="${1:-}"
 [[ -n "$root" && -d "$root" ]] || die "hedef kök dizini verilmeli"
 
 # ESP'yi bul: hedefte bağlı vfat bağlantı noktası.
