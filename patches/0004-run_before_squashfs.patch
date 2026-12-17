@@ -1,20 +1,34 @@
 diff --git a/airootfs/root/guvenos-secureboot-calamares.sh b/airootfs/root/guvenos-secureboot-calamares.sh
 new file mode 100644
-index 0000000..7bf52f2
+index 0000000..656ecf9
 --- /dev/null
 +++ b/airootfs/root/guvenos-secureboot-calamares.sh
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,111 @@
 +#!/usr/bin/env bash
 +# Live ISO chroot içinde çalışır (run_before_squashfs.sh çağırır, sonra siler).
-+# Calamares ayarlarına "secureboot" shellprocess adımını bootloader'dan hemen sonra ekler.
++# 1) Calamares ayarlarına "secureboot" shellprocess adımını bootloader'dan hemen sonra ekler.
++# 2) Hedef sistem temizleyicisinden ISO'da olmayan iki paketi çıkarır (aşağıya bakın).
 +# Kullanım: guvenos-secureboot-calamares.sh [CALAMARES_DIZINI]   (varsayılan /etc/calamares)
 +set -euo pipefail
 +
 +dir="${1:-/etc/calamares}"
 +modules="${dir}/modules"
 +conf="${modules}/shellprocess_secureboot.conf"
++cleaner="${dir}/scripts/chrooted_cleaner_script.sh"
 +
 +die() { echo "guvenos-secureboot-calamares: HATA: $*" >&2; exit 1; }
++
++# Dosyada tam olarak eşleşen (boşluk ve CR yok sayılarak) satır sayısı.
++count_exact() {
++    local file="$1" name="$2" line trimmed n=0
++    while IFS= read -r line || [[ -n "$line" ]]; do
++        trimmed="${line//[[:space:]]/}"
++        if [[ "$trimmed" == "$name" ]]; then
++            n=$((n + 1))
++        fi
++    done < "$file"
++    echo "$n"
++}
 +
 +[[ -d "$modules" ]] || die "$modules yok"
 +
@@ -48,7 +62,9 @@ index 0000000..7bf52f2
 +
 +    # Dosya CRLF ise eklenen satırlar da CRLF olur.
 +    eol=""
-+    [[ -n "$(tr -cd '\r' < "$path")" ]] && eol=$'\r'
++    if [[ -n "$(tr -cd '\r' < "$path")" ]]; then
++        eol=$'\r'
++    fi
 +
 +    # Satır satır bash ile: satır sonları (CR dahil) olduğu gibi kalır.
 +    : > "$path.tmp"
@@ -73,7 +89,32 @@ index 0000000..7bf52f2
 +    (( sb == bl + 1 )) || die "$path: exec adımı bootloader'ın hemen ardında değil"
 +done
 +
-+echo "guvenos-secureboot-calamares: ayarlar tamam ($dir)"
++# Hedef temizleyici, sabit bir listeyle tek bir "pacman -Rsn" çağırır. Listedeki bir ad
++# bulunamazsa pacman hiçbir şeyi kaldırmaz. edk2-shell ve memtest86+-efi bu ISO'da yok;
++# bu iki satırı çıkarıyoruz. memtest86+ (BIOS) satırına dokunulmaz.
++[[ -f "$cleaner" ]] || die "$cleaner yok"
++for name in edk2-shell memtest86+-efi; do
++    before="$(count_exact "$cleaner" "$name")"
++    [[ "$before" == 1 ]] || die "$cleaner: '$name' tam olarak bir kez bulunmalıydı (bulunan: $before)"
++done
++[[ "$(count_exact "$cleaner" memtest86+)" == 1 ]] || die "$cleaner: 'memtest86+' satırı bulunamadı"
++
++: > "$cleaner.tmp"
++while IFS= read -r line || [[ -n "$line" ]]; do
++    trimmed="${line//[[:space:]]/}"
++    if [[ "$trimmed" != edk2-shell && "$trimmed" != memtest86+-efi ]]; then
++        printf '%s\n' "$line" >> "$cleaner.tmp"
++    fi
++done < "$cleaner"
++chmod --reference="$cleaner" -- "$cleaner.tmp"
++mv -f -- "$cleaner.tmp" "$cleaner"
++
++for name in edk2-shell memtest86+-efi; do
++    [[ "$(count_exact "$cleaner" "$name")" == 0 ]] || die "$cleaner: '$name' hâlâ duruyor"
++done
++[[ "$(count_exact "$cleaner" memtest86+)" == 1 ]] || die "$cleaner: 'memtest86+' satırı kayboldu"
++
++echo "guvenos-secureboot-calamares: ayarlar ve temizleyici tamam ($dir)"
 diff --git a/run_before_squashfs.sh b/run_before_squashfs.sh
 index f4b9612..715fb08 100755
 --- a/run_before_squashfs.sh
