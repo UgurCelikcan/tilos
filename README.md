@@ -164,8 +164,9 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 - Yalnızca **systemd-boot** desteklenir. Kurulum menüsünde başka bir önyükleyici seçilebilir, ama o durumda Secure Boot
   çalışmaz ve kurulum uyarır.
-- NVIDIA sürücüleri (DKMS ve AUR) TILOS anahtarıyla imzalanmaz. Secure Boot açıkken çekirdek imzasız modülleri
-  yüklemez; NVIDIA sürücüsü Secure Boot altında çalışmayabilir. Modül imzalama ayrı bir iştir ve bu depoda yoktur.
+- NVIDIA sürücüleri (DKMS ve AUR) TILOS anahtarıyla imzalanmaz. Arch çekirdeğinde `CONFIG_MODULE_SIG_FORCE`
+  kapalıdır ve `CONFIG_LOCK_DOWN_IN_EFI_SECURE_BOOT` yoktur; Secure Boot açılınca otomatik kilitleme (lockdown)
+  etkinleşmez. Bu nedenle imzasız NVIDIA modülünün yüklenmesi beklenir. Gerçek donanımda denenmedi.
 - Bazı yeni bilgisayarlar, özellikle Lenovo modelleri, "Allow Microsoft 3rd Party UEFI CA" gibi bir BIOS ayarı içerir.
   Bu ayar AÇIK olmalıdır; kapalıysa Microsoft'un imzaladığı shim yüklenmez.
 - Makinenin anahtarı kurulu diskte durur ve yalnızca root tarafından okunabilir. Bu, root yetkisi zaten ele geçirmiş
