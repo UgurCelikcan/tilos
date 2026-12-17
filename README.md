@@ -1,11 +1,13 @@
 # GuvenOS (Secure Boot)
 
-GuvenOS, EndeavourOS tabanlı kişisel bir canlı ISO ve kurulum sistemi için derleme projesidir.
+GuvenOS, Arch Linux'un archiso profili üzerine kurulmuş kişisel bir canlı ISO ve kurulum sistemidir.
 Hedef: canlı ISO ve kurulu sistem UEFI Secure Boot **açıkken** açılsın; kullanıcının BIOS'ta Secure Boot'u kapatması gerekmesin.
 
-Bu proje resmî değildir ve EndeavourOS ekibiyle bir bağlantısı yoktur. EndeavourOS'un ISO profili ve paketleri üzerine yapılmış bir katmandır.
+GuvenOS resmî bir proje değildir. Arch Linux ile veya Arch Linux ekibiyle bir bağlantısı yoktur. Arch Linux'un
+archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
 
-**Durum: HENÜZ DERLENMEDİ VE DENENMEDİ.** Bu depo yalnızca yapı ve betikleri içerir. Gerçek bir ISO üretilip sanal makinede ve gerçek donanımda denenmeden kullanılmamalıdır.
+**Durum:** Derleme ve sanal makine testi bu depoyla yapıldı; sonuçlar ve bilinen sınırlar aşağıda. Gerçek donanımda
+denenmedi. Önce sanal makinede deneyin.
 
 ## Önyükleme zinciri
 
@@ -13,74 +15,114 @@ Canlı ISO ve kurulu sistem aynı zinciri kullanır:
 
 1. Firmware, `EFI/BOOT/BOOTx64.EFI` dosyasını açar. Bu, Debian'ın Microsoft imzalı **shim** dosyasıdır.
 2. shim, `grubx64.efi` dosyasını yükler. Bu, **systemd-boot**'un GuvenOS anahtarıyla imzalanmış hâlidir. shim bu dosya adını arar.
-3. `mmx64.efi` (MokManager) shim'in yanında durur. Anahtar kayıtlı değilse shim onu kendiliğinden açar.
-4. systemd-boot, GuvenOS anahtarıyla imzalanmış çekirdeği (`vmlinuz-*`) açar.
+3. `mmx64.efi` (MokManager) shim'in yanında durur. Anahtar kayıtlı değilse shim onu açar.
+4. systemd-boot, GuvenOS anahtarıyla imzalanmış çekirdeği ya da UKI'yi açar.
 
-Kurulu sistemde aynı zincir `EFI/guvenos/` altında bulunur ve her makine kendi anahtarını üretir. Bu yüzden her makinede anahtar ayrıca kaydedilmelidir.
+Kurulu sistemde zincir `ESP/EFI/guvenos/` altındadır. Her makine kendi anahtarını üretir; bu yüzden her makinede
+anahtar ayrıca kaydedilir.
+
+### Ne imzalanır, ne korunur
+
+- **UKI kullanılıyorsa** (kurulumda varsayılan): çekirdek, initramfs ve kernel komut satırı tek bir imzalı dosyadadır.
+  Değiştirilirse Secure Boot açılışı reddeder. Yani initramfs ve komut satırı da korunur.
+- **UKI kullanılmıyorsa** (düz `vmlinuz` ve ayrı initramfs): yalnızca çekirdek imzalanır. **initramfs ve komut satırı
+  korunmaz**; fiziksel erişimi olan biri initramfs'i değiştirebilir.
 
 ## Tek seferlik anahtar kayıtları
 
-Anahtar kaydı iki kez yapılır: bir kez USB/ISO için, bir kez kurulu sistem için.
+Anahtar kaydı iki kez yapılır: bir kez canlı ISO için, bir kez kurulu sistem için.
 
-MokManager (mavi/gri Shim ekranı) açıldığında İngilizce menü adlarıyla şu adımlar izlenir:
+MokManager (shim'in mavi/gri ekranı) açıldığında:
 
 1. **Enroll key from disk** seçin (`Enroll MOK` değil).
-2. Dosya listesinde `EFI/ENROLL-KEY.cer` dosyasına gidin ve seçin. Kurulum USB'si için bu ISO'nun anahtarıdır; kurulu sistemde ise o makinenin kendi anahtarıdır.
+2. `EFI/ENROLL-KEY.cer` dosyasına gidin ve seçin. Canlı ISO için bu ISO'nun anahtarıdır; kurulu sistemde ise o makinenin
+   kendi anahtarıdır.
 3. **Enroll the key(s)?** sorusuna **Yes** deyin.
 4. **Reboot** ile yeniden başlatın.
 
 ## Derleme
 
-Gereksinimler (Arch tabanlı, normal kullanıcı, `endeavouros` deposu etkin):
+Gereksinimler (Arch tabanlı, normal kullanıcı, `sudo` parolasız):
 
 - `git`, `base-devel` (`makepkg`), `bsdtar` (libarchive), `sbsigntools`, `openssl`, `binutils` (`objdump`)
+- `archiso` paketinin `mkarchiso`'su **kullanılmaz**; derleme v92 commit'inden alınan kendi `mkarchiso` kopyasını kullanır
 - `arch-install-scripts` (`pacstrap`, `arch-chroot`), `dosfstools`, `mtools`, `libisoburn` (`xorrisofs`), `squashfs-tools`
-- `imagemagick`, `wget`, `sudo`, `util-linux` (`sfdisk`)
-- Sanal makine testi için: `qemu-desktop`, `edk2-ovmf`, `virt-firmware`
+- `pacman-contrib` değil; `pacman-conf` ve `repo-add` (`pacman` ile gelir)
+- `util-linux` (`findmnt`, `sfdisk`), `wget`
+- Sanal makine testi için: `qemu-base`, `edk2-ovmf`, `virt-firmware`
 
-Komutlar:
+Komut:
 
 ```sh
 ./build.sh
 ```
 
-`build.sh` sırasıyla şunları yapar: MOK anahtarı yoksa üretir (`scripts/make-keys.sh`), hazırlığı çalıştırır (`scripts/prepare.sh`), `mkarchiso`'yu çağırır ve ISO'yu doğrular (`scripts/verify-iso.sh`). `mkarchiso`, upstream `run_before_squashfs.sh` içindeki `arch-chroot` çağrısı yüzünden root gerektirir; bu yüzden `sudo` ile çalışır ve imzalama değişkenlerini `sudo env` ile geçirir.
+`build.sh` sırasıyla şunları yapar: MOK anahtarı yoksa üretir (`scripts/make-keys.sh`), hazırlığı çalıştırır
+(`scripts/prepare.sh`: archiso'yu sabit commit'te alır, yamaları ve `overlay/` dizinini uygular, GuvenOS paketlerini derleyip
+yerel `[guvenos]` deposunu kurar), `mkarchiso`'yu çağırır ve ISO'yu `out/` altına yazar. Sonunda ISO'yu
+`scripts/verify-iso.sh` ile doğrular. `mkarchiso` root gerektirdiği için `sudo` ile çalışır; imzalama değişkenleri
+`sudo env` ile geçirilir.
 
-Sabit dış kaynaklar `upstream.lock` içindedir: EndeavourOS-ISO ve PKGBUILDS depoları ile Debian shim paketleri.
+Sabit dış kaynaklar `upstream.lock` içindedir: archiso deposu ve commit'i. Debian shim paketlerinin URL'leri ve
+SHA256'ları `packages/guvenos-secureboot/PKGBUILD` içindedir.
 
 ## Anahtarlar
 
-- `keys/iso-MOK.key`: **özel anahtar.** Yalnızca bu makinede kalmalıdır. ISO'ya, pakete veya git'e girmez (`keys/` `.gitignore` içindedir). Kaybederseniz yeni ISO'lar eski ISO anahtarıyla imzalanamaz.
+- `keys/iso-MOK.key`: **özel anahtar.** Yalnızca bu makinede kalmalıdır. ISO'ya, pakete veya git'e girmez (`keys/` `.gitignore`
+  içindedir). Kaybederseniz yeni ISO'lar eski ISO anahtarıyla imzalanamaz ve eski ISO'lara kayıtlı anahtar işe yaramaz.
 - `keys/iso-MOK.crt` ve `keys/iso-MOK.cer`: genel sertifika. `.cer` (DER) ISO içine `EFI/ENROLL-KEY.cer` olarak girer.
 
-Özel anahtarı çevrimdışı bir yedek diskte saklayın ve yedeğin izinlerini kısıtlayın.
-
-Anahtar üretme betiği `keys/iso-MOK.key`, `keys/iso-MOK.crt` veya `keys/iso-MOK.cer` dosyalarından biri zaten varsa hiçbir şey üretmeden çıkar; üzerine yazmaz.
+Özel anahtarı çevrimdışı bir yedek diskte saklayın ve yedeğin izinlerini kısıtlayın. Anahtar üretme betiği mevcut
+dosyaların üzerine yazmaz.
 
 ## Sanal makinede test
 
-Gerçek donanımdan önce mutlaka sanal makinede deneyin:
+Gerçek donanımdan önce sanal makinede deneyin:
 
 ```sh
-scripts/test-vm.sh build/eos-iso/out/<iso-dosyası>.iso
+scripts/test-vm.sh out/<iso-dosyası>.iso            # yalnızca Microsoft anahtarları: shim reddetmeli
+scripts/test-vm.sh --mok out/<iso-dosyası>.iso      # ISO sertifikası MokList'te: canlı sisteme gelmeli
 ```
 
-Betik, Microsoft anahtarları kayıtlı ve Secure Boot açık bir OVMF değişken dosyası üretir (`build/vm/`), 40 GB'lık bir qcow2 disk oluşturur ve QEMU'yu açar. Değişken dosyası kalıcıdır; MOK kaydı yeniden başlatmalarda kalır.
+Betik diske dokunmaz: `build/vm/` altında OVMF değişken dosyası ve 40 GB'lık bir qcow2 disk üretir. KVM yoksa TCG ile
+çalışır ve yavaştır. `--headless --monitor SOKET` ile ekran görüntüsü alınabilir.
 
-Açılış sonrası canlı sistemde kontrol: `mokutil --sb-state` (SecureBoot enabled olmalı) ve `bootctl status`.
+Canlı sistemde kontrol: `mokutil --sb-state` (SecureBoot enabled olmalı) ve `bootctl status`.
+
+## Kurulum (canlı ISO)
+
+Canlı ortamda oturum açıldığında `kur` komutu çalıştırılır:
+
+```sh
+sudo kur
+```
+
+`kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
+Önayar (`/usr/share/guvenos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `guvenos-secureboot`, `guvenos-gpu`, `guvenos-shell`. Disk,
+kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
+
+Kurulum sonunda `guvenos-post-install` hedef sistemde (genfstab'dan önce) çalışır:
+
+- canlı ortamın `[guvenos]` deposunu hedef `pacman.conf`'tan çıkarır,
+- `guvenos-sb-sync` ile ESP'yi makine anahtarıyla eşitler,
+- zsh'i kurar; kullanıcılara tek satırlık `~/.zshrc` yazar,
+- konsol fontunu ayarlar, `/etc/issue` ve konsol paletini kurar.
+
+Önyükleyici systemd-boot değilse kurulum başarısız olmaz; Secure Boot çalışmayacağı uyarısı verilir.
 
 ## Kurulu sistemde
 
-Kurulum sırasında `guvenos-installer-hook` hedef sisteme `guvenos-secureboot` paketini kurar ve `guvenos-sb-sync` ile ESP'yi eşitler. Bu betik:
+- `guvenos-sb-sync [--esp YOL] [--no-nvram]`: ESP'yi eşitler, bu makineye ait çekirdek ve UKI'leri imzalar
+  (`ESP/EFI/Linux/arch-*.efi`, `ESP/vmlinuz-linux*`, kernel-install düzeninde `ESP/<machine-id>/...`). Başka
+  satıcıların dosyalarına dokunmaz. Ayrı bir XBOOTLDR (`/boot` ESP'den ayrı) düzeni desteklenmez ve açıkça reddedilir.
+- `/usr/lib/initcpio/post/99-guvenos-sign`: mkinitcpio bir çekirdek veya UKI ürettiğinde onu imzalar. İmza atomik yazılır.
+  Anahtar yoksa bir şey yapmaz.
+- Pacman kancası `zz-guvenos-sb.hook`, mkinitcpio'nun `90-mkinitcpio-install.hook`'undan sonra çalışır. Kurulum ve
+  güncelleme sonrası `guvenos-sb-sync --if-configured` çalıştırır.
+- `95-guvenos-sign.install`: kernel-install ile çekirdek kopyalanınca imzalar.
 
-- `/etc/guvenos-secureboot/` altında makineye özel anahtar üretir (dizin 0700, anahtar 0600),
-- shim, imzalı systemd-boot ve MokManager'ı `ESP/EFI/guvenos/` ile `ESP/EFI/BOOT/` altına yazar,
-- çekirdekleri imzalar (`ESP/<token>/<sürüm>/` altındaki `linux` ve `vmlinuz*`),
-- NVRAM'de `GuvenOS` girişini ekler ve öne alır; yalnızca bu ESP'ye ait imzasız systemd-boot girişini kaldırır.
-
-Pacman kancası (`zz-guvenos-sb.hook`) ve kernel-install eklentisi (`95-guvenos-sign.install`) sonraki güncellemelerde aynı işi yapar.
-
-Kurulu sistemde ISO anahtarını kaldırmak için (isteğe bağlı) yedeklediğiniz `iso-MOK.cer` dosyasıyla:
+Kurulu sistemde canlı ISO anahtarını kaldırmak için (isteğe bağlı) `iso-MOK.cer` dosyasıyla:
 
 ```sh
 sudo mokutil --delete /yol/iso-MOK.cer
@@ -88,14 +130,48 @@ sudo mokutil --delete /yol/iso-MOK.cer
 
 Komut bir parola ister ve yeniden başlatmada MokManager'da onay gerektirir. Makinenin kendi anahtarı kalır.
 
+### guvenos-gpu
+
+`guvenos-gpu` ekran kartlarını `lspci -nn` ile algılar ve sürücü önerir:
+
+- Intel: `mesa vulkan-intel intel-media-driver`. AMD: `mesa vulkan-radeon`.
+- NVIDIA, PCI cihaz kimliğine göre: Turing ve sonrası (`>= 0x1e00`) `nvidia-open-dkms` (resmî depo);
+  Maxwell/Pascal/Volta (`0x1340`–`0x1dff`) AUR `nvidia-580xx-dkms` ya da `nouveau`; Kepler (72 kimlik ve `0x137D`) AUR
+  `nvidia-470xx-dkms` ya da `nouveau`; diğer ve bilinmeyenler `nouveau`.
+- Hibrit (iGPU + NVIDIA): `nvidia-prime` eklenir.
+
+Kullanım: `guvenos-gpu --list` (yalnızca algıla), `guvenos-gpu --dry-run` (ne kurulacağını göster), `guvenos-gpu` (kur).
+AUR paketleri kullanıcılar tarafından gönderilir: her biri gösterilir ve açık onay ister; derleme normal kullanıcıyla
+yapılır, root ile yapılmaz. Yeni sürücü kurulmadan mevcut sürücü kaldırılmaz.
+
+### guvenos-shell
+
+zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fastfetch, JetBrains Mono Nerd Font,
+Terminus konsol fontu. Ayarlar `/usr/share/guvenos-shell/` altındadır; kullanıcının `~/.zshrc` dosyası yalnızca
+`/usr/share/guvenos-shell/zshrc` dosyasını çağırır, geri kalanını serbestçe düzenleyebilir. Konsolda (TERM=linux)
+Nerd Font simgesi içermeyen istem kullanılır. Karşılama (fastfetch) yalnızca etkileşimli giriş kabuğunda, oturum başına
+bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
+
+## Doğrulama
+
+- `scripts/verify-iso.sh ISO`: Shim'in iki Microsoft CA ile imzalı olduğunu, `grubx64.efi`'nin ISO anahtarıyla imzalı ve
+  `.sbat` içerdiğini, çekirdeklerin imzalı olduğunu, `shellx64.efi` ve imzasız memtest dosyalarının bulunmadığını,
+  özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[guvenos]` deposunun ISO içinde bulunduğunu denetler.
+- `tests/gpu/run-tests.sh`: `guvenos-gpu` için sahte `lspci` çıktılarıyla öneri denetimi (kartlar: Intel, AMD, NVIDIA
+  Turing/Maxwell/Kepler/Fermi, hibrit ve bilinmeyen).
+
 ## Bilinen sınırlar
 
-- Yalnızca **systemd-boot** desteklenir. Kurulum sihirbazının bootloader sayfasında yalnızca systemd-boot görünür (GRUB ve "bootloader yok" seçenekleri gizlenir; `patches/calamares/0001-bootloader-only-systemd-boot.patch`). Kurulum kancası yine de GRUB hedeflerini açık bir hatayla reddeder. BIOS kurulumunda kanca Secure Boot adımını atlar ve GRUB kullanılır.
-- Bazı yeni bilgisayarlar, özellikle Lenovo modelleri, "Allow Microsoft 3rd Party UEFI CA" gibi bir BIOS ayarı içerir. Bu ayar AÇIK olmalıdır; kapalıysa Microsoft'un imzaladığı shim yüklenmez. Secure Boot'un kendisi yine açık kalır.
-- Makinenin anahtarı kurulu diskte durur ve yalnızca root tarafından okunabilir. Bu, root yetkisi zaten ele geçirmiş kötü amaçlı yazılıma karşı koruma sağlamaz.
-- Debian eski `.deb` dosyalarını kaldırır. Derleme shim paketini bulamazsa aynı dosyayı snapshot.debian.org'dan alın veya `packages/guvenos-secureboot/PKGBUILD` içindeki URL ve SHA256 değerlerini yeni sürümle güncelleyin.
-- Yalnızca **x86_64**.
-- **NVIDIA** ve diğer DKMS modülleri Secure Boot altında doğrulanmamıştır; imzasız modüller yüklenmeyebilir.
-- **initramfs imzalanmaz.** Fiziksel erişimi olan biri initramfs'i değiştirebilir. Bu düzen, çekirdek ve önyükleyici bütünlüğünü korur, initramfs'i korumaz.
-- UEFI bellek testi (memtest86+ EFI) ve edk2 kabuğu kaldırıldı; imzasız olduklarından Secure Boot altında açılamazlar. BIOS memtest korunur.
-- Upstream EndeavourOS ISO ve calamares değişirse patch'ler uyum sağlamayabilir; `upstream.lock` ve calamares yaması (`patches/calamares/`) yalnızca belirtilen sürümleri tanımlar.
+- Yalnızca **systemd-boot** desteklenir. Kurulum menüsünde başka bir önyükleyici seçilebilir, ama o durumda Secure Boot
+  çalışmaz ve kurulum uyarır.
+- NVIDIA sürücüleri (DKMS ve AUR) GuvenOS anahtarıyla imzalanmaz. Secure Boot açıkken çekirdek imzasız modülleri
+  yüklemez; NVIDIA sürücüsü Secure Boot altında çalışmayabilir. Modül imzalama ayrı bir iştir ve bu depoda yoktur.
+- Bazı yeni bilgisayarlar, özellikle Lenovo modelleri, "Allow Microsoft 3rd Party UEFI CA" gibi bir BIOS ayarı içerir.
+  Bu ayar AÇIK olmalıdır; kapalıysa Microsoft'un imzaladığı shim yüklenmez.
+- Makinenin anahtarı kurulu diskte durur ve yalnızca root tarafından okunabilir. Bu, root yetkisi zaten ele geçirmiş
+  kötü amaçlı yazılıma karşı koruma sağlamaz.
+- Debian eski `.deb` dosyalarını kaldırır. Derleme shim paketini bulamazsa aynı dosyayı snapshot.debian.org'dan alın
+  veya `packages/guvenos-secureboot/PKGBUILD` içindeki URL ve SHA256 değerlerini güncelleyin.
+- Yalnızca **x86_64**. UEFI bellek testi (memtest86+ EFI) ve edk2 kabuğu kaldırıldı: imzasız oldukları için Secure Boot
+  altında açılamazlar. BIOS memtest korunur.
+- archiso ve Arch paketleri değiştiğinde yamalar uyum sağlamayabilir; `upstream.lock` yalnızca belirtilen commit'i tanımlar.
