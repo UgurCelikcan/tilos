@@ -32,7 +32,8 @@ for t in xorriso sfdisk dd mcopy mdir sbverify objdump openssl unsquashfs; do
 done
 
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+cleanup() { chmod -R u+w -- "$work" 2>/dev/null || true; rm -rf -- "$work"; }
+trap cleanup EXIT
 tree="${work}/tree"
 
 echo "ISO ağacı çıkarılıyor..."
@@ -72,7 +73,7 @@ get_fat() { mcopy -n -i "$efi_img" "::/$1" "$2"; }
 # Bir ortamı (ağaç veya FAT) denetler. $1: etiket, $2: dosya çıkarma fonksiyonu.
 check_boot_env() {
     local label="$1" get="$2"
-    local tmp="${work}/${label}" sigs sections name
+    local tmp="${work}/check-${label}" sigs sections name
     mkdir -- "$tmp"
 
     # shim: Microsoft'un iki CA'sıyla imzalı olmalı
