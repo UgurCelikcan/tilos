@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Calamares kurulumu sırasında canlı ortamda çalışır: hedef sisteme GuvenOS Secure Boot kurar.
+# Kullanım: guvenos-installer-hook HEDEF_KÖK
+set -euo pipefail
+
+die() { echo "guvenos-installer-hook: HATA: $*" >&2; exit 1; }
+
+# BIOS kurulumunda hedef GRUB kullanır; GuvenOS zinciri yalnızca UEFI'de geçerlidir.
+# Bu kontrol diğer her şeyden önce yapılır.
+if [[ ! -d /sys/firmware/efi ]]; then
+    echo "guvenos-installer-hook: BIOS modu; Secure Boot kurulumu atlandı (GRUB kullanılır). / BIOS mode; Secure Boot setup skipped."
+    exit 0
+fi
+
+root="${1:-}"
+[[ -n "$root" && -d "$root" ]] || die "hedef kök dizini verilmeli"
+
+# ESP'yi bul: hedefte bağlı vfat bağlantı noktası.
+esp=""
+for cand in /efi /boot/efi /boot; do
+    if [[ "$(findmnt -n -o FSTYPE -M "$root$cand" 2>/dev/null || true)" == vfat ]]; then
+        esp="$cand"
+        break
+    fi
+done
+
+# GuvenOS yalnızca systemd-boot ile çalışır (GRUB imzasız).
+if [[ -z "$esp" || ! -f "$root$esp/loader/loader.conf" ]]; then
+    die "hedef sistem systemd-boot kullanmıyor (ESP/loader/loader.conf yok). GuvenOS Secure Boot yalnızca systemd-boot ile çalışır. / target does not use systemd-boot; GuvenOS Secure Boot only supports systemd-boot."
+fi
+
+echo "guvenos-installer-hook: Secure Boot paketi hedefe kuruluyor ($esp)"
+
+if ! arch-chroot "$root" pacman -Q guvenos-secureboot >/dev/null 2>&1; then
+    shopt -s nullglob
+    pkgs=(/usr/share/guvenos/pkg/guvenos-secureboot-*.pkg.tar.zst)
+    (( ${#pkgs[@]} )) || die "paket yok: /usr/share/guvenos/pkg/guvenos-secureboot-*.pkg.tar.zst"
+    pkg="$(basename -- "${pkgs[-1]}")"
+    install -d -m 0755 -- "$root/var/tmp"
+    cp -- "${pkgs[-1]}" "$root/var/tmp/$pkg"
+    arch-chroot "$root" pacman -U --noconfirm -- "/var/tmp/$pkg"
+    rm -f -- "$root/var/tmp/$pkg"
+fi
+
+# Makineye özel anahtar üretir ve ESP'yi imzalar.
+arch-chroot "$root" /usr/bin/guvenos-sb-sync --esp "$esp"

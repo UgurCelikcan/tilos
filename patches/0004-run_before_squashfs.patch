@@ -1,0 +1,134 @@
+diff --git a/airootfs/root/guvenos-secureboot-calamares.sh b/airootfs/root/guvenos-secureboot-calamares.sh
+new file mode 100644
+index 0000000..656ecf9
+--- /dev/null
++++ b/airootfs/root/guvenos-secureboot-calamares.sh
+@@ -0,0 +1,111 @@
++#!/usr/bin/env bash
++# Live ISO chroot içinde çalışır (run_before_squashfs.sh çağırır, sonra siler).
++# 1) Calamares ayarlarına "secureboot" shellprocess adımını bootloader'dan hemen sonra ekler.
++# 2) Hedef sistem temizleyicisinden ISO'da olmayan iki paketi çıkarır (aşağıya bakın).
++# Kullanım: guvenos-secureboot-calamares.sh [CALAMARES_DIZINI]   (varsayılan /etc/calamares)
++set -euo pipefail
++
++dir="${1:-/etc/calamares}"
++modules="${dir}/modules"
++conf="${modules}/shellprocess_secureboot.conf"
++cleaner="${dir}/scripts/chrooted_cleaner_script.sh"
++
++die() { echo "guvenos-secureboot-calamares: HATA: $*" >&2; exit 1; }
++
++# Dosyada tam olarak eşleşen (boşluk ve CR yok sayılarak) satır sayısı.
++count_exact() {
++    local file="$1" name="$2" line trimmed n=0
++    while IFS= read -r line || [[ -n "$line" ]]; do
++        trimmed="${line//[[:space:]]/}"
++        if [[ "$trimmed" == "$name" ]]; then
++            n=$((n + 1))
++        fi
++    done < "$file"
++    echo "$n"
++}
++
++[[ -d "$modules" ]] || die "$modules yok"
++
++# Dosya ${ROOT} içerir; tırnaklı heredoc ile olduğu gibi yazılır.
++cat > "$conf" <<'EOF'
++# SPDX-License-Identifier: CC0-1.0
++#
++# GuvenOS: hedef sisteme Secure Boot zincirini kurar (bootloader adımından sonra).
++---
++
++dontChroot: true
++
++verbose: true
++
++script:
++  - "/usr/bin/guvenos-installer-hook ${ROOT}"
++
++timeout: 900
++
++i18n:
++  name: "GuvenOS Secure Boot"
++EOF
++
++for f in settings_online.conf settings_offline.conf; do
++    path="${dir}/${f}"
++    [[ -f "$path" ]] || die "$path yok"
++    grep -q 'shellprocess@secureboot' "$path" && die "$path zaten düzenlenmiş"
++    [[ "$(grep -c '^sequence:' "$path")" == 1 ]] || die "$path: tek 'sequence:' satırı bekleniyordu"
++    [[ "$(grep -cE '^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$' "$path")" == 1 ]] \
++        || die "$path: tek '- bootloader' satırı bekleniyordu"
++
++    # Dosya CRLF ise eklenen satırlar da CRLF olur.
++    eol=""
++    if [[ -n "$(tr -cd '\r' < "$path")" ]]; then
++        eol=$'\r'
++    fi
++
++    # Satır satır bash ile: satır sonları (CR dahil) olduğu gibi kalır.
++    : > "$path.tmp"
++    while IFS= read -r line || [[ -n "$line" ]]; do
++        if [[ "$line" == sequence:* ]]; then
++            printf '%s\n' "- id:       secureboot${eol}" "  module:   shellprocess${eol}" \
++                "  config:   shellprocess_secureboot.conf${eol}" "${eol}" >> "$path.tmp"
++        fi
++        printf '%s\n' "$line" >> "$path.tmp"
++        if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$ ]]; then
++            ind="${line%%-*}"
++            printf '%s\n' "${ind}- shellprocess@secureboot${eol}" >> "$path.tmp"
++        fi
++    done < "$path"
++    mv -f -- "$path.tmp" "$path"
++
++    # Kontrol: instance var, exec adımı bootloader'ın hemen ardında.
++    [[ "$(grep -c '^- id:[[:space:]]*secureboot' "$path")" == 1 ]] || die "$path: instance eklenmedi"
++    [[ "$(grep -c 'shellprocess@secureboot' "$path")" == 1 ]] || die "$path: exec adımı eklenmedi"
++    bl="$(grep -nE '^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$' "$path" | cut -d: -f1)"
++    sb="$(grep -n 'shellprocess@secureboot' "$path" | cut -d: -f1)"
++    (( sb == bl + 1 )) || die "$path: exec adımı bootloader'ın hemen ardında değil"
++done
++
++# Hedef temizleyici, sabit bir listeyle tek bir "pacman -Rsn" çağırır. Listedeki bir ad
++# bulunamazsa pacman hiçbir şeyi kaldırmaz. edk2-shell ve memtest86+-efi bu ISO'da yok;
++# bu iki satırı çıkarıyoruz. memtest86+ (BIOS) satırına dokunulmaz.
++[[ -f "$cleaner" ]] || die "$cleaner yok"
++for name in edk2-shell memtest86+-efi; do
++    before="$(count_exact "$cleaner" "$name")"
++    [[ "$before" == 1 ]] || die "$cleaner: '$name' tam olarak bir kez bulunmalıydı (bulunan: $before)"
++done
++[[ "$(count_exact "$cleaner" memtest86+)" == 1 ]] || die "$cleaner: 'memtest86+' satırı bulunamadı"
++
++: > "$cleaner.tmp"
++while IFS= read -r line || [[ -n "$line" ]]; do
++    trimmed="${line//[[:space:]]/}"
++    if [[ "$trimmed" != edk2-shell && "$trimmed" != memtest86+-efi ]]; then
++        printf '%s\n' "$line" >> "$cleaner.tmp"
++    fi
++done < "$cleaner"
++chmod --reference="$cleaner" -- "$cleaner.tmp"
++mv -f -- "$cleaner.tmp" "$cleaner"
++
++for name in edk2-shell memtest86+-efi; do
++    [[ "$(count_exact "$cleaner" "$name")" == 0 ]] || die "$cleaner: '$name' hâlâ duruyor"
++done
++[[ "$(count_exact "$cleaner" memtest86+)" == 1 ]] || die "$cleaner: 'memtest86+' satırı kayboldu"
++
++echo "guvenos-secureboot-calamares: ayarlar ve temizleyici tamam ($dir)"
+diff --git a/run_before_squashfs.sh b/run_before_squashfs.sh
+index f4b9612..715fb08 100755
+--- a/run_before_squashfs.sh
++++ b/run_before_squashfs.sh
+@@ -116,6 +116,12 @@ pacman -Sy
+ pacman -U --noconfirm --needed -- "/root/packages/"*".pkg.tar.zst"
+ rm -rf "/root/packages/"
+ 
++# change for GuvenOS start
++echo "---> GuvenOS: Calamares ayarina secureboot adimi ekle --->"
++/bin/bash "/root/guvenos-secureboot-calamares.sh" || exit 1
++rm -f "/root/guvenos-secureboot-calamares.sh"
++# change for GuvenOS end
++
+ echo "---> Enable systemd services in case needed --->"
+ echo " --> per default now in airootfs/etc/systemd/system/multi-user.target.wants"
+ #systemctl enable NetworkManager.service systemd-timesyncd.service bluetooth.service firewalld.service

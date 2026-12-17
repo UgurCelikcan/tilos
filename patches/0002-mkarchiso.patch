@@ -1,0 +1,98 @@
+diff --git a/mkarchiso b/mkarchiso
+index 79df6fd..4dac4d8 100755
+--- a/mkarchiso
++++ b/mkarchiso
+@@ -510,6 +510,31 @@ _copy_boot_out_of_pacstrap_dir() {
+     _msg_info "Done!"
+ }
+ 
++# change for GuvenOS start
++
++# Sign the kernels in boot_dir with the ISO's MOK key (GUVENOS_MOK_KEY, GUVENOS_MOK_CRT).
++_guvenos_sign_boot() {
++    local kernel
++    local -a kernels=()
++
++    [[ -n "${GUVENOS_MOK_KEY:-}" && -n "${GUVENOS_MOK_CRT:-}" ]] \
++        || _msg_error "GUVENOS_MOK_KEY and GUVENOS_MOK_CRT must be set" 1
++    _msg_info "Signing kernels for Secure Boot..."
++    for kernel in "${boot_dir}/vmlinuz-"*; do
++        [[ -e "${kernel}" ]] || continue
++        kernels+=("${kernel}")
++    done
++    (( ${#kernels[@]} )) || _msg_error "No vmlinuz-* found in '${boot_dir}'" 1
++    for kernel in "${kernels[@]}"; do
++        sbsign --key "${GUVENOS_MOK_KEY}" --cert "${GUVENOS_MOK_CRT}" --output "${kernel}.signed" "${kernel}"
++        mv -- "${kernel}.signed" "${kernel}"
++        sbverify --cert "${GUVENOS_MOK_CRT}" "${kernel}"
++    done
++    _msg_info "Done!"
++}
++
++# change for GuvenOS end
++
+ # Copy kernel and initramfs to ISO 9660
+ _make_boot_on_iso9660() {
+     local ucode_image
+@@ -856,13 +881,48 @@ _make_bootmode_uefi-x64.grub.eltorito() {
+     return 1
+ }
+ 
++# GuvenOS: x64 Secure Boot chain. shim is BOOTx64.EFI, the systemd-boot binary is signed with the ISO key as
++# grubx64.efi (shim looks for that name), and MokManager sits beside shim. The DER certificate is for enrollment.
++_guvenos_copy_secureboot_chain() {
++    local sdboot="${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
++    local sdboot_signed="${work_dir}/systemd-bootx64.efi.signed"
++    local sections
++
++    [[ -n "${GUVENOS_MOK_KEY:-}" && -n "${GUVENOS_MOK_CRT:-}" ]] \
++        || _msg_error "GUVENOS_MOK_KEY and GUVENOS_MOK_CRT must be set" 1
++    [[ -n "${GUVENOS_SHIM_DIR:-}" && -e "${GUVENOS_SHIM_DIR}/shimx64.efi" && -e "${GUVENOS_SHIM_DIR}/mmx64.efi" ]] \
++        || _msg_error "GUVENOS_SHIM_DIR must contain shimx64.efi and mmx64.efi" 1
++
++    # shim refuses a loader without a .sbat section
++    sections="$(objdump -h "${sdboot}")"
++    grep -q '[[:space:]]\.sbat[[:space:]]' <<<"${sections}" \
++        || _msg_error "'${sdboot}' has no .sbat section; shim would refuse it" 1
++
++    sbsign --key "${GUVENOS_MOK_KEY}" --cert "${GUVENOS_MOK_CRT}" --output "${sdboot_signed}" "${sdboot}"
++    sbverify --cert "${GUVENOS_MOK_CRT}" "${sdboot_signed}"
++
++    # MokManager and the loader first, shim last
++    install -m 0644 -- "${sdboot_signed}" "${isofs_dir}/EFI/BOOT/grubx64.efi"
++    install -m 0644 -- "${GUVENOS_SHIM_DIR}/mmx64.efi" "${isofs_dir}/EFI/BOOT/mmx64.efi"
++    install -m 0644 -- "${GUVENOS_SHIM_DIR}/shimx64.efi" "${isofs_dir}/EFI/BOOT/BOOTx64.EFI"
++    openssl x509 -in "${GUVENOS_MOK_CRT}" -outform DER -out "${isofs_dir}/EFI/ENROLL-KEY.cer"
++}
++
++# change for GuvenOS end
++
+ # Copy UEFI-architecture-specific files
+ _make_common_bootmode_uefi.systemd-boot_copy_files() {
+     local target_arch="$1"
+ 
+-    # Copy systemd-boot EFI binary to the default/fallback boot path
+-    install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
+-        "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
++    # change for GuvenOS start
++    if [[ "$target_arch" == 'x64' ]]; then
++        _guvenos_copy_secureboot_chain
++    else
++        # Copy systemd-boot EFI binary to the default/fallback boot path
++        install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
++            "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
++    fi
++    # change for GuvenOS end
+ 
+     # edk2-shell based UEFI shell
+     # shell*.efi is picked up automatically when on /
+@@ -1890,6 +1950,9 @@ _build_iso_base() {
+     fi
+     _run_once _make_customize_airootfs
+     _run_once _copy_boot_out_of_pacstrap_dir
++    # change for GuvenOS start
++    _run_once _guvenos_sign_boot
++    # change for GuvenOS end
+ 
+     if (( use_stubble )); then
+         _run_once _make_stubble_efi

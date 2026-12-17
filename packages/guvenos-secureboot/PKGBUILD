@@ -1,0 +1,72 @@
+# GuvenOS Secure Boot paketi. Microsoft imzalı shim'i Debian'ın signed paketlerinden alır.
+# Debian sürümleri kaldırıldığında (eski .deb silinir) aynı dosyayı snapshot.debian.org'dan alın
+# ya da bu dosyadaki URL ve SHA256 değerlerini yeni sürümle güncelleyin.
+pkgname=guvenos-secureboot
+pkgver=1.0
+pkgrel=1
+pkgdesc='GuvenOS Secure Boot zinciri: Microsoft imzali shim, MokManager ve kullanici anahtarli systemd-boot esitlemesi'
+arch=('x86_64')
+# İmzalı EFI dosyaları değiştirilmemeli: strip imzayı bozar.
+options=('!strip' '!debug')
+url=''
+license=('BSD-2-Clause' 'GPL-3.0-or-later')
+depends=('sbsigntools' 'mokutil' 'openssl' 'efibootmgr' 'systemd' 'binutils')
+source=(
+    'shim-signed.deb::https://deb.debian.org/debian/pool/main/s/shim-signed/shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb'
+    'shim-helpers-amd64-signed.deb::https://deb.debian.org/debian/pool/main/s/shim-helpers-amd64-signed/shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb'
+    'guvenos-sb-sync'
+    'guvenos-installer-hook'
+    '95-guvenos-sign.install'
+    'zz-guvenos-sb.hook'
+)
+noextract=('shim-signed.deb' 'shim-helpers-amd64-signed.deb')
+sha256sums=(
+    '3c802fa303c0e6bf126adee74028d1042e3120360d159c2c05181dc9b2f61005'
+    '7e950d75d5a40ecc0a99f727452ce35780b47a04d9a2cc3b1ff7c2bb316c033e'
+    'SKIP'
+    'SKIP'
+    'SKIP'
+    'SKIP'
+)
+
+prepare() {
+    local deb d f shim mm sigs
+    for deb in shim-signed.deb shim-helpers-amd64-signed.deb; do
+        d="${srcdir}/${deb%.deb}"
+        rm -rf -- "$d"
+        mkdir -p -- "$d/ar" "$d/root"
+        bsdtar -xf "${srcdir}/${deb}" -C "$d/ar"
+        bsdtar -xf "$d/ar"/data.tar.* -C "$d/root"
+    done
+
+    shim="$(find "$srcdir" -path '*/root/usr/lib/shim/shimx64.efi.signed' -print -quit)"
+    mm="$(find "$srcdir" -path '*/root/usr/lib/shim/mmx64.efi.signed' -print -quit)"
+    if [[ -z "$shim" || -z "$mm" ]]; then
+        echo "HATA: beklenen dosyalar yok: usr/lib/shim/shimx64.efi.signed ve usr/lib/shim/mmx64.efi.signed" >&2
+        echo "Arşiv içeriği:" >&2
+        find "$srcdir" -path '*/root/*' -type f | sed "s|^${srcdir}/||" >&2
+        return 1
+    fi
+    cp -- "$shim" "${srcdir}/shimx64.efi.signed"
+    cp -- "$mm" "${srcdir}/mmx64.efi.signed"
+
+    # Shim'in iki Microsoft CA ile imzalı olduğunu doğrula.
+    sigs="${srcdir}/shim-sigs.txt"
+    sbverify --list "${srcdir}/shimx64.efi.signed" > "$sigs"
+    for f in 'Microsoft Corporation UEFI CA 2011' 'Microsoft UEFI CA 2023'; do
+        if ! grep -E "issuer.*${f}" "$sigs" >/dev/null; then
+            echo "HATA: shim'in imzacısı arasında '${f}' yok. sbverify --list çıktısı:" >&2
+            cat "$sigs" >&2
+            return 1
+        fi
+    done
+}
+
+package() {
+    install -Dm644 "${srcdir}/shimx64.efi.signed" "${pkgdir}/usr/share/guvenos-secureboot/shimx64.efi"
+    install -Dm644 "${srcdir}/mmx64.efi.signed" "${pkgdir}/usr/share/guvenos-secureboot/mmx64.efi"
+    install -Dm755 "${srcdir}/guvenos-sb-sync" "${pkgdir}/usr/bin/guvenos-sb-sync"
+    install -Dm755 "${srcdir}/guvenos-installer-hook" "${pkgdir}/usr/bin/guvenos-installer-hook"
+    install -Dm755 "${srcdir}/95-guvenos-sign.install" "${pkgdir}/usr/lib/kernel/install.d/95-guvenos-sign.install"
+    install -Dm644 "${srcdir}/zz-guvenos-sb.hook" "${pkgdir}/usr/share/libalpm/hooks/zz-guvenos-sb.hook"
+}
