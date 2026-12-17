@@ -39,7 +39,7 @@ index baaa80b..0000000
 -efi      /boot/memtest86+/memtest86x64.efi
 -architecture x64
 diff --git a/configs/releng/packages.x86_64 b/configs/releng/packages.x86_64
-index b0479bc..f639c25 100644
+index b0479bc..6d5bd14 100644
 --- a/configs/releng/packages.x86_64
 +++ b/configs/releng/packages.x86_64
 @@ -21,7 +21,6 @@ dmraid
@@ -50,7 +50,7 @@ index b0479bc..f639c25 100644
  efibootmgr
  espeakup
  ethtool
-@@ -34,8 +33,10 @@ ghostty-terminfo
+@@ -34,12 +33,15 @@ ghostty-terminfo
  gpart
  gpm
  gptfdisk
@@ -62,7 +62,12 @@ index b0479bc..f639c25 100644
  hdparm
  hyperv
  intel-ucode
-@@ -62,12 +63,12 @@ man-pages
+ irssi
++iptables
+ iw
+ iwd
+ jfsutils
+@@ -62,12 +64,12 @@ man-pages
  mc
  mdadm
  memtest86+
