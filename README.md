@@ -55,7 +55,7 @@ Sabit dış kaynaklar `upstream.lock` içindedir: EndeavourOS-ISO ve PKGBUILDS d
 
 Özel anahtarı çevrimdışı bir yedek diskte saklayın ve yedeğin izinlerini kısıtlayın.
 
-Anahtar üretme betiği, `keys/` dizini varsa veya içinde anahtar varsa üzerine yazmaz.
+Anahtar üretme betiği `keys/iso-MOK.key`, `keys/iso-MOK.crt` veya `keys/iso-MOK.cer` dosyalarından biri zaten varsa hiçbir şey üretmeden çıkar; üzerine yazmaz.
 
 ## Sanal makinede test
 
@@ -90,10 +90,12 @@ Komut bir parola ister ve yeniden başlatmada MokManager'da onay gerektirir. Mak
 
 ## Bilinen sınırlar
 
-- Yalnızca **systemd-boot** desteklenir. GRUB imzasız olduğu için kurulum GRUB seçilirse hedef sistemi reddeder (kurulum kancası açık bir hata verir). Kurulum sihirbazının bootloader sayfası değiştirilmedi.
+- Yalnızca **systemd-boot** desteklenir. Kurulum sihirbazının bootloader sayfasında yalnızca systemd-boot görünür (GRUB ve "bootloader yok" seçenekleri gizlenir; `patches/calamares/0001-bootloader-only-systemd-boot.patch`). Kurulum kancası yine de GRUB hedeflerini açık bir hatayla reddeder. BIOS kurulumunda kanca Secure Boot adımını atlar ve GRUB kullanılır.
+- Bazı yeni bilgisayarlar, özellikle Lenovo modelleri, "Allow Microsoft 3rd Party UEFI CA" gibi bir BIOS ayarı içerir. Bu ayar AÇIK olmalıdır; kapalıysa Microsoft'un imzaladığı shim yüklenmez. Secure Boot'un kendisi yine açık kalır.
+- Makinenin anahtarı kurulu diskte durur ve yalnızca root tarafından okunabilir. Bu, root yetkisi zaten ele geçirmiş kötü amaçlı yazılıma karşı koruma sağlamaz.
+- Debian eski `.deb` dosyalarını kaldırır. Derleme shim paketini bulamazsa aynı dosyayı snapshot.debian.org'dan alın veya `packages/guvenos-secureboot/PKGBUILD` içindeki URL ve SHA256 değerlerini yeni sürümle güncelleyin.
 - Yalnızca **x86_64**.
 - **NVIDIA** ve diğer DKMS modülleri Secure Boot altında doğrulanmamıştır; imzasız modüller yüklenmeyebilir.
 - **initramfs imzalanmaz.** Fiziksel erişimi olan biri initramfs'i değiştirebilir. Bu düzen, çekirdek ve önyükleyici bütünlüğünü korur, initramfs'i korumaz.
 - UEFI bellek testi (memtest86+ EFI) ve edk2 kabuğu kaldırıldı; imzasız olduklarından Secure Boot altında açılamazlar. BIOS memtest korunur.
-- Upstream EndeavourOS ISO değişirse patch'ler uyum sağlamayabilir; `upstream.lock` yalnızca sabitlenmiş sürümü tanımlar.
-- Calamares kurulum sihirbazındaki bootloader sayfası (GRUB seçeneği) değiştirilmedi; GRUB seçilirse kurulum kancası bunu açık bir hatayla durdurur.
+- Upstream EndeavourOS ISO ve calamares değişirse patch'ler uyum sağlamayabilir; `upstream.lock` ve calamares yaması (`patches/calamares/`) yalnızca belirtilen sürümleri tanımlar.
