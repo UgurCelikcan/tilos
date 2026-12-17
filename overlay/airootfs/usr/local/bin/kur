@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# kur: GuvenOS kurulumu. archinstall'ın normal etkileşimli menüsünü, GuvenOS önayarlarıyla açar.
+# Disk, kullanıcı ve parola önayarda yoktur: hepsi menüde seçilir.
+set -euo pipefail
+
+preset=/usr/share/guvenos/install-preset.json
+
+die() { echo "kur: HATA: $*" >&2; exit 1; }
+warn() { echo "kur: UYARI: $*" >&2; }
+
+(( EUID == 0 )) || die "root olarak çalıştırın (sudo kur)"
+command -v archinstall >/dev/null || die "archinstall yok"
+[[ -r "$preset" ]] || die "önayar yok: $preset"
+
+if [[ ! -d /sys/firmware/efi ]]; then
+    warn "Bu sistem UEFI modunda açılmadı. GuvenOS Secure Boot UEFI gerektirir; BIOS'ta UEFI modunu açın."
+    read -r -p "BIOS modunda devam edilsin mi (Secure Boot olmadan)? [e/H]: " ans || ans=""
+    case "$ans" in
+        e|E|y|Y|evet) ;;
+        *) exit 1 ;;
+    esac
+fi
+
+if ! curl -fsI --max-time 15 -o /dev/null https://archlinux.org/; then
+    echo "kur: İnternet bağlantısı yok. Kablosuz için: iwctl (station wlan0 connect AG_ADI)." >&2
+    echo "kur: Kablolu bağlantıda ağ arayüzünün açık olduğunu kontrol edin, sonra tekrar deneyin." >&2
+    exit 1
+fi
+
+echo "kur: archinstall açılıyor. Disk, kullanıcı ve parola menüde seçilir."
+exec archinstall --config "$preset"

@@ -72,7 +72,7 @@ get_fat() { mcopy -n -i "$efi_img" "::/$1" "$2"; }
 # Bir ortamı (ağaç veya FAT) denetler. $1: etiket, $2: dosya çıkarma fonksiyonu.
 check_boot_env() {
     local label="$1" get="$2"
-    local tmp="${work}/${label}" sigs sections k name
+    local tmp="${work}/${label}" sigs sections name
     mkdir -- "$tmp"
 
     # shim: Microsoft'un iki CA'sıyla imzalı olmalı
@@ -143,5 +143,24 @@ if [[ -e "${tree}/boot/memtest86+/memtest.efi" ]]; then
     die "imzasız memtest.efi hâlâ ISO'da"
 fi
 ok "imzasız UEFI yardımcıları yok"
+
+# Canlı sistem: yerel [guvenos] deposu ISO içinde olmalı ve canlı pacman.conf derleme yolunu göstermemeli.
+sfs_listing_has() { grep -qE "$1" <<<"$listing"; }
+sfs_cat() { unsquashfs -no-progress -cat "$sfs" "$1"; }
+sfs_has_file() { sfs_listing_has "(^|/)$1\$"; }
+sfs_has_file 'usr/share/guvenos/repo/guvenos.db.tar.zst' || die "ISO'da /usr/share/guvenos/repo/guvenos.db.tar.zst yok"
+ok "yerel [guvenos] deposu ISO içinde"
+live_conf="$(sfs_cat etc/pacman.conf)"
+grep -q '^Server = file:///usr/share/guvenos/repo$' <<<"$live_conf" \
+    || die "canlı pacman.conf [guvenos] yolu ISO içi yol değil"
+if grep -q '/home/' <<<"$live_conf"; then
+    die "canlı pacman.conf derleme makinesinin yolunu içeriyor"
+fi
+ok "canlı pacman.conf [guvenos] yolu ISO içi"
+for f in usr/bin/guvenos-sb-sync usr/bin/guvenos-gpu usr/bin/guvenos-post-install usr/local/bin/kur \
+         usr/lib/initcpio/post/99-guvenos-sign; do
+    sfs_has_file "$f" || die "ISO'da $f yok"
+done
+ok "GuvenOS komutları ISO içinde"
 
 echo "Tüm kontroller geçti: $iso"

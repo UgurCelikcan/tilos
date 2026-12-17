@@ -1,0 +1,22 @@
+{
+    "hostname": "guvenos",
+    "locale_config": {
+        "kb_layout": "trq",
+        "sys_lang": "en_US.UTF-8",
+        "sys_enc": "UTF-8"
+    },
+    "timezone": "Europe/Istanbul",
+    "bootloader_config": {
+        "bootloader": "Systemd-boot",
+        "uki": true,
+        "removable": true
+    },
+    "packages": [
+        "guvenos-secureboot",
+        "guvenos-gpu",
+        "guvenos-shell"
+    ],
+    "custom_commands": [
+        "/usr/bin/guvenos-post-install"
+    ]
+}
