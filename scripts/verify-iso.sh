@@ -10,6 +10,21 @@ crt="${root}/keys/iso-MOK.crt"
 die() { echo "verify-iso.sh: HATA: $*" >&2; exit 1; }
 ok() { echo "  tamam: $*"; }
 
+# sfdisk -d çıktısından EFI bölüm satırlarını basar. ISO hem GPT (GUID C12A7328) hem MBR
+# (tip ef) etiketiyle gelebilir; ikisi de kabul edilir. Satır sırası korunur.
+efi_candidates() {
+    grep -Ei 'type=(c12a7328-f81f-11d2-ba4b-00a0c93ec93b|ef)(,|[[:space:]]|$)' || true
+}
+
+# Bir sfdisk satırından başlangıç sektörünü ve sektör sayısını ayıklar.
+part_start() { sed -E 's/.*start= *([0-9]+).*/\1/' <<<"$1"; }
+part_size() { sed -E 's/.*size= *([0-9]+).*/\1/' <<<"$1"; }
+
+# Çekirdek dosya adları: mdir -b tam yol basabilir (::/arch/...), bu yüzden taban adı alınır.
+fat_kernel_names() {
+    mdir -b -i "$1" "::/arch/boot/x86_64" 2>/dev/null | sed 's|.*/||' | grep '^vmlinuz-' || true
+}
+
 [[ -f "$iso" ]] || die "ISO yok: $iso"
 [[ -f "$crt" ]] || die "sertifika yok: $crt"
 for t in xorriso sfdisk dd mcopy mdir sbverify objdump openssl unsquashfs; do
@@ -23,27 +38,31 @@ tree="${work}/tree"
 echo "ISO ağacı çıkarılıyor..."
 xorriso -osirrox on -indev "$iso" -extract / "$tree" >/dev/null 2>&1 || die "ISO ağacı çıkarılamadı"
 
-# EFI bölümü (EFI System tipi) GPT'den okunur. Çıktıyı değişkene alıyoruz: pipefail ile
-# erken kapanan bir boru yanlış hata üretmesin diye.
+# EFI bölümü: sfdisk çıktısını değişkene alırız (pipefail ile erken kapanan boru hatası olmasın).
 dump="$(sfdisk -d "$iso")"
-efi_line="$(grep -i 'type=C12A7328' <<<"$dump" | head -n1 || true)"
-[[ -n "$efi_line" ]] || die "ISO içinde EFI System bölümü bulunamadı"
-start="$(sed -E 's/.*start= *([0-9]+).*/\1/' <<<"$efi_line")"
-size="$(sed -E 's/.*size= *([0-9]+).*/\1/' <<<"$efi_line")"
 efi_img="${work}/efiboot.img"
-dd if="$iso" of="$efi_img" bs=512 skip="$start" count="$size" status=none
-ok "EFI bölümü ayrıldı (başlangıç=${start}, sektör=${size})"
+efi_found=0
+while IFS= read -r efi_line; do
+    [[ -n "$efi_line" ]] || continue
+    start="$(part_start "$efi_line")"
+    size="$(part_size "$efi_line")"
+    dd if="$iso" of="$efi_img" bs=512 skip="$start" count="$size" status=none
+    if mdir -i "$efi_img" "::/" >/dev/null 2>&1; then
+        efi_found=1
+        ok "EFI bölümü okunabilir (başlangıç=${start}, sektör=${size}): $efi_line"
+        break
+    fi
+done < <(efi_candidates <<<"$dump")
+(( efi_found )) || die "ISO içinde okunabilir bir EFI bölümü bulunamadı (GPT veya MBR tip ef)"
 
 expected_cer="${work}/expected.cer"
 openssl x509 -in "$crt" -outform DER -out "$expected_cer"
 
-# Çekirdek yolları iki ortamda da aynı: arch/boot/x86_64/vmlinuz-*
 list_kernels() {
     if [[ "$1" == tree ]]; then
-        (cd -- "$tree" && compgen -G 'arch/boot/x86_64/vmlinuz-*' || true)
+        (cd -- "$tree" && compgen -G 'arch/boot/x86_64/vmlinuz-*' | sed 's|.*/||' || true)
     else
-        mdir -b -i "$efi_img" "::/arch/boot/x86_64" 2>/dev/null \
-            | grep '^vmlinuz-' | sed 's|^|arch/boot/x86_64/|' || true
+        fat_kernel_names "$efi_img"
     fi
 }
 
@@ -53,7 +72,7 @@ get_fat() { mcopy -n -i "$efi_img" "::/$1" "$2"; }
 # Bir ortamı (ağaç veya FAT) denetler. $1: etiket, $2: dosya çıkarma fonksiyonu.
 check_boot_env() {
     local label="$1" get="$2"
-    local tmp="${work}/${label}" sigs sections k
+    local tmp="${work}/${label}" sigs sections k name
     mkdir -- "$tmp"
 
     # shim: Microsoft'un iki CA'sıyla imzalı olmalı
@@ -81,14 +100,23 @@ check_boot_env() {
 
     # Çekirdekler: ISO anahtarıyla imzalı olmalı
     local found=0
-    for k in $(list_kernels "$label"); do
+    for name in $(list_kernels "$label"); do
         found=1
-        "$get" "$k" "${tmp}/$(basename -- "$k")"
-        sbverify --cert "$crt" "${tmp}/$(basename -- "$k")" >/dev/null \
-            || die "[$label] çekirdek ISO anahtarıyla imzalı değil: $k"
-        ok "[$label] çekirdek imzalı: $k"
+        "$get" "arch/boot/x86_64/${name}" "${tmp}/${name}"
+        sbverify --cert "$crt" "${tmp}/${name}" >/dev/null \
+            || die "[$label] çekirdek ISO anahtarıyla imzalı değil: $name"
+        ok "[$label] çekirdek imzalı: $name"
     done
     (( found )) || die "[$label] çekirdek bulunamadı"
+
+    # Kök dizinde shell yok (imzasız UEFI kabuğu Secure Boot'u delerdi)
+    if [[ "$label" == tree ]]; then
+        leaked="$(find "$tree" -maxdepth 1 -iname 'shellx64.efi' -print -quit)"
+        [[ -z "$leaked" ]] || die "[$label] kök dizinde shellx64.efi var"
+    else
+        mdir -i "$efi_img" "::/shellx64.efi" >/dev/null 2>&1 && die "[$label] kök dizinde shellx64.efi var"
+    fi
+    ok "[$label] shellx64.efi yok"
 }
 
 echo "Ağaç denetleniyor..."
@@ -110,7 +138,7 @@ if grep -E '(^|/)iso-MOK\.key$' <<<"$listing" >/dev/null; then
 fi
 ok "özel anahtar yok (ağaç içeriği ve squashfs listesi)"
 
-# İmzasız UEFI yardımcıları (memtest UEFI, edk2 shell) olmamalı
+# İmzasız UEFI yardımcıları (memtest UEFI) olmamalı
 if [[ -e "${tree}/boot/memtest86+/memtest.efi" ]]; then
     die "imzasız memtest.efi hâlâ ISO'da"
 fi
