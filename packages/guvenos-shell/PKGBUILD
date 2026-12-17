@@ -1,0 +1,28 @@
+# GuvenOS kabuk paketi: zsh, istem, fzf, konsol fontu ve kurulum sonrası ayarlar (guvenos-post-install).
+pkgname=guvenos-shell
+pkgver=2.0
+pkgrel=1
+pkgdesc='GuvenOS kabuk ortamı: zsh, starship istemi, öneri ve vurgulama, konsol fontu ve renk paleti'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('zsh' 'zsh-autosuggestions' 'zsh-syntax-highlighting' 'starship' 'fzf' 'eza' 'bat'
+         'fastfetch' 'ttf-jetbrains-mono-nerd' 'terminus-font' 'kbd' 'coreutils' 'gawk' 'util-linux' 'systemd')
+source=(
+    'zshrc' 'zshrc.user' 'starship.toml' 'starship-tty.toml' 'logo.txt' 'issue' 'tty-palette'
+    'guvenos-tty-palette.service' 'guvenos-post-install'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    local share="${pkgdir}/usr/share/guvenos-shell"
+    install -Dm644 "${srcdir}/zshrc" "${share}/zshrc"
+    install -Dm644 "${srcdir}/starship.toml" "${share}/starship.toml"
+    install -Dm644 "${srcdir}/starship-tty.toml" "${share}/starship-tty.toml"
+    install -Dm644 "${srcdir}/logo.txt" "${share}/logo.txt"
+    install -Dm644 "${srcdir}/issue" "${share}/issue"
+    install -Dm644 "${srcdir}/tty-palette" "${share}/tty-palette"
+    install -Dm644 "${srcdir}/zshrc.user" "${pkgdir}/etc/skel/.zshrc"
+    install -Dm644 "${srcdir}/guvenos-tty-palette.service" "${pkgdir}/usr/lib/systemd/system/guvenos-tty-palette.service"
+    install -Dm755 "${srcdir}/guvenos-post-install" "${pkgdir}/usr/bin/guvenos-post-install"
+}

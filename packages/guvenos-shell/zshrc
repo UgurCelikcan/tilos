@@ -1,0 +1,61 @@
+# GuvenOS kabuk yapılandırması. Kullanıcının ~/.zshrc dosyası yalnızca bunu source eder;
+# kendi ayarlarını dosyanın altına ekleyebilir. Bu dosya yalnızca etkileşimli kabukta çalışır.
+[[ -o interactive ]] || return 0
+
+GUVENOS_SHELL_DIR=/usr/share/guvenos-shell
+
+# Konsol (TERM=linux) Nerd Font simgelerini gösteremez: düz sembollü istem seçilir.
+if [[ "$TERM" == linux ]]; then
+    export STARSHIP_CONFIG="$GUVENOS_SHELL_DIR/starship-tty.toml"
+else
+    export STARSHIP_CONFIG="$GUVENOS_SHELL_DIR/starship.toml"
+fi
+
+# Geçmiş: XDG konumunda, tekrarsız ve paylaşımlı.
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+[[ -d "${HISTFILE:h}" ]] || mkdir -p -- "${HISTFILE:h}" 2>/dev/null
+HISTSIZE=10000
+SAVEHIST=10000
+setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE SHARE_HISTORY EXTENDED_HISTORY
+
+# Tamamlama: önbellek dosyası kullanılır, her açılışta yeniden taranmaz.
+autoload -Uz compinit
+compinit -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump" 2>/dev/null
+
+# Yazarken öneri (zsh-autosuggestions).
+for _gz in /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+    [[ -r "$_gz" ]] && source "$_gz"
+done
+
+# fzf: Ctrl-T, Ctrl-R ve Alt-C kısayolları ile tamamlama.
+[[ -r /usr/share/fzf/key-bindings.zsh ]] && source /usr/share/fzf/key-bindings.zsh
+[[ -r /usr/share/fzf/completion.zsh ]] && source /usr/share/fzf/completion.zsh
+
+# Yalnızca listeleme komutları değiştirilir. rm, cp ve mv'ye takma ad verilmez:
+# onların anlamı değişmesin.
+if (( $+commands[eza] )); then
+    alias ls='eza --group-directories-first'
+    alias ll='eza -lh --group-directories-first'
+    alias la='eza -lha --group-directories-first'
+fi
+
+# İstem (starship).
+(( $+commands[starship] )) && eval "$(starship init zsh)"
+
+# Sözdizimi vurgulama en sonda yüklenir (zsh-syntax-highlighting kuralı).
+for _gz in /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+    [[ -r "$_gz" ]] && source "$_gz"
+done
+unset _gz
+
+# Karşılama: yalnızca etkileşimli giriş kabuğunda ve oturum başına bir kez.
+# Alt kabuklar ve ssh komutları bu koşulu sağlamaz; GUVENOS_WELCOMED ortam değişkeni tekrarı engeller.
+if [[ -o login && -z "${GUVENOS_WELCOMED:-}" && -z "${SSH_ORIGINAL_COMMAND:-}" ]]; then
+    export GUVENOS_WELCOMED=1
+    if (( $+commands[fastfetch] )); then
+        fastfetch --logo "$GUVENOS_SHELL_DIR/logo.txt" --logo-type file 2>/dev/null
+    fi
+    if [[ -e /run/archiso ]]; then
+        print -P "%F{cyan}Kurulum için:%f %F{green}kur%f   (Wi-Fi için: iwctl)"
+    fi
+fi

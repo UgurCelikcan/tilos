@@ -1,0 +1,46 @@
+# GuvenOS istemi (renkli). Nerd Font simgeleri kullanır; konsolda starship-tty.toml seçilir.
+add_newline = true
+format = """
+$username$directory$git_branch$git_status$cmd_duration$status$line_break$time$character"""
+
+[username]
+show_always = true
+style_user = "bold cyan"
+style_root = "bold red"
+format = "[$user]($style) "
+
+[directory]
+style = "bold blue"
+truncation_length = 3
+truncate_to_repo = true
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = " "
+style = "bold magenta"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "bold yellow"
+format = "([$all_status$ahead_behind]($style)) "
+
+[cmd_duration]
+min_time = 2000
+style = "dimmed yellow"
+format = "[$duration]($style) "
+
+[status]
+disabled = false
+symbol = "✘ "
+style = "bold red"
+format = "[$symbol$status]($style) "
+
+[time]
+disabled = false
+style = "dimmed white"
+format = "[$time]($style) "
+time_format = "%H:%M"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
