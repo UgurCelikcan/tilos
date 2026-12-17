@@ -150,10 +150,10 @@ if (( has_nvidia )); then
             notes+=("NVIDIA Turing ve sonrası: resmî depodaki açık çekirdek modülü (nvidia-open-dkms).") ;;
         maxwell)
             notes+=("NVIDIA Maxwell/Pascal/Volta: iki seçenek var. nouveau resmî depodadır ve daha basittir.")
-            notes+=("nvidia-580xx-dkms AUR paketidir; kullanıcılar gönderir ve kurulumdan önce PKGBUILD gösterilir.")
+            notes+=("nvidia-580xx-utils AUR paket tabanıdır (-dkms ile birlikte); kullanıcılar gönderir ve kurulumdan önce PKGBUILD gösterilir.")
             nv_choice="ask-580" ;;
         kepler)
-            notes+=("NVIDIA Kepler: nouveau resmî depodadır. nvidia-470xx-dkms AUR paketidir ve onay ister.")
+            notes+=("NVIDIA Kepler: nouveau resmî depodadır. nvidia-470xx-utils AUR paket tabanıdır (-dkms ile birlikte) ve onay ister.")
             nv_choice="ask-470" ;;
         eski)
             notes+=("Kart ailesi eski ya da tanınmıyor: nouveau önerilir.")
@@ -196,9 +196,9 @@ if [[ "$nv_choice" == ask-580 || "$nv_choice" == ask-470 ]]; then
     fi
     if [[ "${choice:-2}" == 1 ]]; then
         if [[ "$nv_choice" == ask-580 ]]; then
-            aur+=(nvidia-580xx-dkms nvidia-580xx-utils)
+            aur+=(nvidia-580xx-utils)
         else
-            aur+=(nvidia-470xx-dkms nvidia-470xx-utils)
+            aur+=(nvidia-470xx-utils)
         fi
         mapfile -t headers < <(kernel_headers)
     else
@@ -238,39 +238,67 @@ case "$go" in
     *) say "Kurulum iptal edildi. Değişiklik yapılmadı."; exit 0 ;;
 esac
 
+# AUR derlemesi için araçlar resmî depodan kurulur. Başlıklar sürücü derlenmeden önce kurulmalıdır.
+if (( ${#aur[@]} )); then
+    official+=(base-devel git dkms)
+fi
+
 # 1) Resmî paketler: önce kurulur. Mevcut sürücü kaldırılmaz; pacman çakışmada sorar.
 if (( ${#official[@]} + ${#headers[@]} )); then
     sudo pacman -S --needed -- "${official[@]}" "${headers[@]}"
 fi
 
-# 2) AUR paketleri: önce derlenir, sonra kurulur. Derleme normal kullanıcıdadır.
+# 2) AUR: bir paket tabanı (pkgbase) bir kez klonlanır, bir kez gösterilir, bir kez onaylanır.
+#    nvidia-580xx-utils tabanı nvidia-580xx-utils, opencl-nvidia-580xx ve nvidia-580xx-dkms üretir.
+#    nvidia-580xx-dkms adında ayrı bir AUR deposu YOKTUR; oradan klonlamak boş depo verir.
+#    Kurulan paketler: -utils ve -dkms (aynı sürüm). opencl ve -debug kurulmaz.
 if (( ${#aur[@]} )); then
     workdir="${XDG_CACHE_HOME:-$HOME/.cache}/tilos-gpu"
     mkdir -p -- "$workdir"
     built=()
-    for pkg in "${aur[@]}"; do
-        dir="${workdir}/${pkg}"
+    for base in "${aur[@]}"; do
+        dir="${workdir}/${base}"
         rm -rf -- "$dir"
         say ""
-        say "AUR paketi: $pkg"
+        say "AUR paket tabanı: $base"
         say "  Bu paket AUR'da kullanıcılar tarafından gönderilmiştir; TILOS ekibi incelemez."
-        say "  Kaynak: https://aur.archlinux.org/${pkg}.git"
-        git clone --quiet -- "https://aur.archlinux.org/${pkg}.git" "$dir"
+        say "  Kaynak: https://aur.archlinux.org/${base}.git"
+        git clone --quiet -- "https://aur.archlinux.org/${base}.git" "$dir"
         say "----- PKGBUILD başlangıcı -----"
         cat -- "$dir/PKGBUILD"
         say "----- PKGBUILD sonu -----"
-        read -r -p "Bu PKGBUILD'i okudunuz ve $pkg derlensin mi? [e/H]: " ok || ok=""
+        shopt -s nullglob
+        installs=("$dir"/*.install)
+        shopt -u nullglob
+        for f in ${installs[@]+"${installs[@]}"}; do
+            say "----- $(basename -- "$f") başlangıcı -----"
+            cat -- "$f"
+            say "----- $(basename -- "$f") sonu -----"
+        done
+        read -r -p "Bu paket tabanını ($base) derlemek ve -utils ile -dkms paketlerini kurmak istiyor musunuz? [e/H]: " ok || ok=""
         case "$ok" in
             e|E|y|Y|evet) ;;
-            *) die "$pkg için onay verilmedi; hiçbir AUR paketi kurulmadı." ;;
+            *) die "$base için onay verilmedi; hiçbir AUR paketi kurulmadı." ;;
         esac
-        (cd -- "$dir" && makepkg -s --needed) || die "$pkg derlenemedi"
-        shopt -s nullglob
-        files=("$dir"/*.pkg.tar.*)
-        shopt -u nullglob
-        built+=("${files[@]}")
+        (cd -- "$dir" && makepkg -s --needed) || die "$base derlenemedi"
+        # Kurulacak dosyalar: makepkg --packagelist tam adları verir; yalnızca -utils ve -dkms, -debug hariç.
+        dkms_name="${base%-utils}-dkms"
+        mapfile -t listed < <(cd -- "$dir" && makepkg --packagelist)
+        for name in "$base" "$dkms_name"; do
+            file=""
+            for l in "${listed[@]}"; do
+                if [[ "$(basename -- "$l")" =~ ^${name}-[0-9][^/]*\.pkg\.tar\.[a-z0-9]+$ ]]; then
+                    file="$l"
+                fi
+            done
+            [[ -n "$file" && -f "$file" ]] || die "derlenen paket bulunamadı: $name"
+            built+=("$file")
+        done
     done
     (( ${#built[@]} )) || die "AUR derlemesinden paket çıkmadı"
+    say ""
+    say "Kurulacak AUR dosyaları (tek işlem):"
+    printf '  %s\n' "${built[@]}"
     sudo pacman -U --needed -- "${built[@]}"
 fi
 

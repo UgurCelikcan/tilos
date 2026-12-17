@@ -4,6 +4,14 @@
 # konsol fontu, /etc/issue ve konsol paleti. Secure Boot kurulamazsa kurulum başarısız olmaz; uyarı verilir.
 set -uo pipefail
 
+# Tüm çıktı kalıcı bir günlüğe de yazılır: archinstall ayrıntıları gizleyebilir.
+# Kurulum eksik kalırsa işaret dosyası bırakılır; ilk girişte kabuk bunu gösterir.
+log=/var/log/tilos-post-install.log
+marker=/etc/tilos/setup-incomplete
+install -d -m 0755 /var/log /etc/tilos
+exec > >(tee -a "$log") 2>&1
+echo "tilos-post-install: $(date -Is) başladı"
+
 esp_default=/boot
 warn() { echo "tilos-post-install: UYARI: $*" >&2; }
 info() { echo "tilos-post-install: $*"; }
@@ -25,10 +33,15 @@ if [[ -x /usr/bin/tilos-sb-sync ]]; then
     /usr/bin/tilos-sb-sync --esp "$esp"
     rc=$?
     case "$rc" in
-        0) info "Secure Boot zinciri ESP ($esp) üzerinde hazırlandı." ;;
-        3) warn "Önyükleyici systemd-boot değil; Secure Boot çalışmaz. Kurulumda systemd-boot seçin." ;;
-        *) warn "Secure Boot ayarlanamadı (çıkış $rc). Kurulu sistemde 'sudo tilos-sb-sync' komutunu çalıştırın." ;;
+        0) info "Secure Boot zinciri ESP ($esp) üzerinde hazırlandı."
+           rm -f -- "$marker" ;;
+        3) warn "Önyükleyici systemd-boot değil; Secure Boot çalışmaz. Kurulumda systemd-boot seçin."
+           echo "Önyükleyici systemd-boot değil; Secure Boot kurulmadı." > "$marker" ;;
+        *) warn "Secure Boot ayarlanamadı (çıkış $rc). Kurulu sistemde 'sudo tilos-sb-sync --esp /boot' komutunu çalıştırın."
+           echo "Secure Boot ayarı başarısız (çıkış $rc)." > "$marker" ;;
     esac
+else
+    echo "tilos-sb-sync bulunamadı." > "$marker"
 fi
 
 # 3) Konsol fontu: kullanıcı seçmediyse Türkçe harfleri içeren Terminus.

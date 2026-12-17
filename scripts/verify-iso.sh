@@ -154,7 +154,8 @@ ok "yerel [tilos] deposu ISO içinde"
 live_conf="$(sfs_cat etc/pacman.conf)"
 grep -q '^Server = file:///usr/share/tilos/repo$' <<<"$live_conf" \
     || die "canlı pacman.conf [tilos] yolu ISO içi yol değil"
-if grep -v '^[[:space:]]*#' <<<"$live_conf" | grep -q '/home/'; then
+live_active="$(grep -v '^[[:space:]]*#' <<<"$live_conf" || true)"
+if grep -q '/home/' <<<"$live_active"; then
     die "canlı pacman.conf derleme makinesinin yolunu içeriyor"
 fi
 ok "canlı pacman.conf [tilos] yolu ISO içi"

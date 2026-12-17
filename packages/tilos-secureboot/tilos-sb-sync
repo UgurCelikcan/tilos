@@ -246,3 +246,4 @@ if (( do_nvram )); then
 fi
 
 echo "tilos-sb-sync: tamam ($esp)"
+rm -f -- /etc/tilos/setup-incomplete

@@ -52,6 +52,10 @@ unset _gz
 # Alt kabuklar ve ssh komutları bu koşulu sağlamaz; TILOS_WELCOMED ortam değişkeni tekrarı engeller.
 if [[ -o login && -z "${TILOS_WELCOMED:-}" && -z "${SSH_ORIGINAL_COMMAND:-}" ]]; then
     export TILOS_WELCOMED=1
+    if [[ -e /etc/tilos/setup-incomplete ]]; then
+        print -P "%F{yellow}TILOS kurulumu tamamlanmadı:%f Secure Boot ayarı yapılmadı."
+        print -P "Ayrıntı: /var/log/tilos-post-install.log   Düzeltmek için: %F{green}sudo tilos-sb-sync --esp /boot%f"
+    fi
     if (( $+commands[fastfetch] )); then
         fastfetch --logo "$TILOS_SHELL_DIR/logo.txt" --logo-type file 2>/dev/null
     fi
