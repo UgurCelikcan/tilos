@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# GuvenOS Secure Boot eşitleyicisi: anahtar üretir, ESP'yi imzalı zincirle eşitler,
-# çekirdekleri imzalar ve NVRAM girişini ayarlar. Tekrar çalıştırılması güvenlidir.
+# GuvenOS Secure Boot eşitleyicisi: makine anahtarını üretir, ESP'deki shim zincirini eşitler,
+# bu makinenin çekirdeklerini ve UKI'lerini imzalar, NVRAM girişini ayarlar. Tekrar çalıştırılması güvenlidir.
+#
+# İmzalanan dosyalar (yalnızca bu makineye ait olanlar):
+#   ESP/EFI/Linux/arch-*.efi         UKI (archinstall ve mkinitcpio adlandırması)
+#   ESP/vmlinuz-*                    düz çekirdek (UKI kullanılmayan kurulum)
+#   ESP/<machine-id>/*/linux, vmlinuz*   kernel-install düzeni
+# Diğer satıcıların dosyalarına dokunulmaz.
 set -euo pipefail
 
 keydir=/etc/guvenos-secureboot
@@ -14,10 +20,14 @@ label=GuvenOS
 loader_guvenos='\EFI\guvenos\shimx64.efi'
 loader_systemd='\EFI\systemd\systemd-bootx64.efi'
 
+# Çıkış kodları: 0 başarı, 1 hata, 3 systemd-boot kurulu değil (yalnızca bilgi; kurulum bunu uyarıya çevirir).
+EXIT_NO_SDBOOT=3
+
 esp=""
 do_nvram=1
 if_configured=0
 gen_tmp=""
+partuuid=""
 
 die() { echo "guvenos-sb-sync: HATA: $*" >&2; exit 1; }
 warn() { echo "guvenos-sb-sync: UYARI: $*" >&2; }
@@ -60,13 +70,13 @@ gen_keys() {
     gen_tmp="${keydir}/.gen.$$"
     mkdir -- "$gen_tmp"
     trap 'rm -rf -- "$gen_tmp"' EXIT
-    cat > "$gen_tmp/ext.cnf" <<'EOF'
+    cat > "$gen_tmp/ext.cnf" <<'CNF'
 [v3_mok]
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature
 extendedKeyUsage = codeSigning
 subjectKeyIdentifier = hash
-EOF
+CNF
     openssl req -new -newkey rsa:2048 -nodes -keyout "$gen_tmp/MOK.key" -out "$gen_tmp/req.csr" \
         -subj "/CN=GuvenOS MOK ${HOSTNAME:-host}-$(openssl rand -hex 4)" >/dev/null 2>&1
     openssl x509 -req -in "$gen_tmp/req.csr" -signkey "$gen_tmp/MOK.key" -sha256 -days 3650 \
@@ -104,7 +114,19 @@ fi
 [[ -n "$esp" ]] || die "ESP bulunamadı; --esp ile belirtin"
 [[ -d "$esp" ]] || die "ESP dizini yok: $esp"
 
+# XBOOTLDR (ayrı, genişletilmiş /boot bölümü) desteklenmez: çekirdekler ESP dışında olur ve
+# bu betik onları imzalayamaz. Açık bir hatayla durur; sessizce yarım bırakmaz.
+xbootldr="$(bootctl --print-boot-path 2>/dev/null || true)"
+if [[ -n "$xbootldr" && "$xbootldr" != "$esp" ]]; then
+    die "ayrı XBOOTLDR bölümü var ($xbootldr, ESP: $esp). Bu düzen desteklenmiyor; /boot'u ESP olarak kurun ya da Secure Boot'u elle yapılandırın."
+fi
+
 [[ -r "$sdboot_src" ]] || die "systemd-boot yok: $sdboot_src"
+if [[ ! -e "$esp/EFI/systemd" && ! -e "$esp/loader" ]]; then
+    warn "ESP'de systemd-boot yok ($esp); Secure Boot zinciri yazılmadı. Önyükleyici systemd-boot değilse bu normaldir."
+    (( if_configured )) && exit 0
+    exit "$EXIT_NO_SDBOOT"
+fi
 [[ -r "$share/shimx64.efi" && -r "$share/mmx64.efi" ]] || die "$share içinde shim dosyaları yok"
 sections="$(objdump -h "$sdboot_src")"
 grep -q '[[:space:]]\.sbat[[:space:]]' <<<"$sections" \
@@ -116,10 +138,12 @@ sbverify --cert "$crt" "$sdboot_signed" >/dev/null || die "imzalı systemd-boot 
 
 # Dosyayı ESP'de geçici adla yazıp yeniden adlandırır; yarım kalan yazma açılışı bozmaz.
 put() {
-    local src="$1" dst="$2"
-    install -d -m 0755 -- "$(dirname -- "$dst")"
-    install -m 0644 -- "$src" "$(dirname -- "$dst")/.$(basename -- "$dst").tmp"
-    mv -f -- "$(dirname -- "$dst")/.$(basename -- "$dst").tmp" "$dst"
+    local src="$1" dst="$2" dir tmp
+    dir="$(dirname -- "$dst")"
+    install -d -m 0755 -- "$dir"
+    tmp="${dir}/.$(basename -- "$dst").tmp"
+    install -m 0644 -- "$src" "$tmp"
+    mv -f -- "$tmp" "$dst"
 }
 
 # Sıra önemli: mmx64 ve grubx64 önce, shim en son gelir.
@@ -131,21 +155,39 @@ put "$share/shimx64.efi" "$esp/EFI/guvenos/shimx64.efi"
 put "$share/shimx64.efi" "$esp/EFI/BOOT/BOOTX64.EFI"
 put "$cer" "$esp/EFI/ENROLL-KEY.cer"
 
-# ESP'deki çekirdekler (EFI/ altı hariç, diğer satıcıların dosyalarına dokunulmaz).
-while IFS= read -r -d '' k; do
-    if sbverify --cert "$crt" "$k" >/dev/null 2>&1; then
-        continue
+# Makineye ait çekirdek ve UKI'leri imzala. Her dosya önce kontrol edilir; zaten doğruysa dokunulmaz.
+sign_file() {
+    local f="$1" tmp
+    [[ -f "$f" ]] || return 0
+    if sbverify --cert "$crt" "$f" >/dev/null 2>&1; then
+        return 0
     fi
-    tmpk="$(dirname -- "$k")/.$(basename -- "$k").tmp"
-    sbsign --key "$key" --cert "$crt" --output "$tmpk" "$k"
-    mv -f -- "$tmpk" "$k"
-    echo "guvenos-sb-sync: imzalandı: $k"
-done < <(find "$esp" -mindepth 3 -maxdepth 3 -not -path "$esp/EFI/*" -type f \
-            \( -name linux -o -name 'vmlinuz*' \) -print0)
+    tmp="$(dirname -- "$f")/.$(basename -- "$f").guvenos.tmp"
+    rm -f -- "$tmp"
+    if ! sbsign --key "$key" --cert "$crt" --output "$tmp" "$f"; then
+        rm -f -- "$tmp"
+        die "imzalanamadı: $f"
+    fi
+    sbverify --cert "$crt" "$tmp" >/dev/null || { rm -f -- "$tmp"; die "imzalı dosya doğrulanamadı: $f"; }
+    mv -f -- "$tmp" "$f"
+    echo "guvenos-sb-sync: imzalandı: $f"
+}
 
-# Verilen efibootmgr -v çıktısında (1. argüman), BU ESP'nin partuuid'sine bağlı ve yolu
-# (2. argüman) içeren girişlerin numaralarını basar. Partuuid eşleşmesi zorunludur: başka bir
-# diskteki ya da ESP'deki girişlere dokunulmaz.
+shopt -s nullglob
+machine_id=""
+[[ -r /etc/machine-id ]] && machine_id="$(cat /etc/machine-id)"
+for f in "$esp"/EFI/Linux/arch-*.efi "$esp"/vmlinuz-*; do
+    sign_file "$f"
+done
+if [[ -n "$machine_id" && -d "$esp/$machine_id" ]]; then
+    for f in "$esp/$machine_id"/*/linux "$esp/$machine_id"/*/vmlinuz*; do
+        sign_file "$f"
+    done
+fi
+shopt -u nullglob
+
+# NVRAM: GuvenOS girişini ekle/öne al; bu ESP'nin imzasız systemd-boot girişini kaldır.
+# Partuuid eşleşmesi zorunludur: başka bir diskteki ya da ESP'deki girişlere dokunulmaz.
 entries_for() {  # LISTING YOL
     # efivar sürümüne göre yol "File(\EFI\...)" veya "/\EFI\..." yazılır; yolun kendisi aranır.
     local want="${2,,}" line
@@ -158,7 +200,6 @@ entries_for() {  # LISTING YOL
     done <<<"$1"
 }
 
-# NVRAM: GuvenOS girişini ekle/öne al; bu ESP'nin imzasız systemd-boot girişini kaldır.
 sync_nvram() {
     local src pkname partn dev listing existing o num
     local -a ords=() new=()

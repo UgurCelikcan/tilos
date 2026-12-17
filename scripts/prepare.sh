@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
-# Derleme ön hazırlığı: sabitlenmiş ISO ve PKGBUILD depolarını alır, patch'leri uygular,
-# calamares ile guvenos-secureboot paketlerini derler ve airootfs'e yerleştirir.
+# Derleme hazırlığı: archiso'yu sabit commit'te alır, yamaları ve overlay'i uygular,
+# GuvenOS paketlerini derleyip yerel [guvenos] deposunu kurar.
 # Normal kullanıcı olarak çalıştırın; makepkg root'u reddeder.
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 build="${root}/build"
-iso_dir="${build}/eos-iso"
+archiso_dir="${build}/archiso"
+profile="${archiso_dir}/configs/releng"
+repo="${build}/repo"
+pkgs="${build}/pkgs"
 # shellcheck source=../upstream.lock
 . "${root}/upstream.lock"
 
 die() { echo "prepare.sh: HATA: $*" >&2; exit 1; }
+say() { echo "prepare.sh: $*"; }
 
 (( EUID != 0 )) || die "root olarak çalıştırmayın"
 [[ -f /etc/arch-release ]] || die "Arch tabanlı bir sistem gerekli"
-command -v pacman-conf >/dev/null || die "pacman-conf yok"
-repos="$(pacman-conf --repo-list)"
-grep -qx endeavouros <<<"$repos" || die "endeavouros deposu etkin değil"
 for t in git makepkg patch bsdtar sbsign sbverify objdump openssl pacstrap arch-chroot mkfs.fat mmd mcopy \
-         xorrisofs mksquashfs magick wget sudo findmnt; do
+         xorrisofs mksquashfs sudo findmnt repo-add pacman-conf; do
     command -v "$t" >/dev/null || die "eksik araç: $t"
 done
 
-mkdir -p -- "$build"
-
-# build/eos-iso içinde bağlı bir şey varsa (yarım kalmış chroot'ta /dev gibi) silmeyi reddeder:
-# bağlı bir yoldan silmek ana sistemi bozabilir. findmnt -r yolları \xHH ile kaçırır; çözüyoruz.
-remove_iso_tree() {
+# build/ içinde bağlı bir şey varsa silmeyi reddeder: bağlı bir yoldan silmek ana sistemi bozabilir.
+# findmnt -r yolları \xHH ile kaçırır; çözüyoruz.
+remove_build_tree() {
     local dir="$1" t dec mounted="" foreign
     [[ -e "$dir" ]] || return 0
     while IFS= read -r t; do
@@ -38,8 +37,8 @@ remove_iso_tree() {
     if [[ -n "$mounted" ]]; then
         die "$dir altında bağlı bağlantı noktaları var; önce açın ve tekrar deneyin:"$'\n'"$mounted"
     fi
-    # work/ dizini sudo ile root olarak oluşmuş olabilir; yalnızca bu dizin silinir.
-    foreign="$(find "$dir" -mindepth 1 -maxdepth 2 ! -user "$(id -un)" -print -quit)"
+    # mkarchiso'nun work dizini sudo ile root olarak oluşmuş olabilir.
+    foreign="$(find "$dir" -mindepth 1 -maxdepth 3 ! -user "$(id -un)" -print -quit)"
     if [[ -z "$foreign" ]]; then
         rm -rf --one-file-system -- "$dir"
     else
@@ -47,85 +46,70 @@ remove_iso_tree() {
     fi
 }
 
-# Commit'i sabitle: aynı commit zaten varsa yeniden indirme.
-pin_repo() {  # URL COMMIT DIZIN
-    local url="$1" commit="$2" dir="$3"
-    if [[ -d "$dir/.git" ]] && [[ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" == "$commit" ]]; then
-        return 0
-    fi
-    rm -rf -- "$dir"
-    git clone --quiet -- "$url" "$dir"
-    git -C "$dir" checkout --quiet --detach "$commit"
-}
+mkdir -p -- "$build"
+say "eski derleme ağacı temizleniyor"
+remove_build_tree "$build"
+mkdir -p -- "$build"
 
-echo "prepare.sh: ISO deposu alınıyor (${ISO_REPO_COMMIT:0:12})"
-# ISO profili her seferinde temiz commit'ten başlar; patch'ler üstüne uygulanır.
-remove_iso_tree "$iso_dir"
-git clone --quiet -- "$ISO_REPO_URL" "$iso_dir"
-git -C "$iso_dir" checkout --quiet --detach "$ISO_REPO_COMMIT"
+say "archiso ${ARCHISO_TAG} alınıyor (${ARCHISO_COMMIT:0:12})"
+git clone --quiet -- "$ARCHISO_REPO_URL" "$archiso_dir"
+git -C "$archiso_dir" checkout --quiet --detach "$ARCHISO_COMMIT"
 
-echo "prepare.sh: ISO patch'leri uygulanıyor"
-# Yalnızca patches/ düzeyindeki dosyalar; patches/calamares/ ayrı uygulanır.
+say "yamalar uygulanıyor"
 shopt -s nullglob
-iso_patches=("${root}/patches/"*.patch)
+patches=("${root}/patches/"*.patch)
 shopt -u nullglob
-(( ${#iso_patches[@]} > 0 )) || die "ISO patch'i bulunamadı"
-for p in "${iso_patches[@]}"; do
-    git -C "$iso_dir" apply "$p"
-    echo "  uygulandı: $(basename -- "$p")"
+(( ${#patches[@]} > 0 )) || die "yama bulunamadı"
+for p in "${patches[@]}"; do
+    git -C "$archiso_dir" apply "$p"
+    say "  uygulandı: $(basename -- "$p")"
 done
 
-echo "prepare.sh: PKGBUILD deposu alınıyor (${PKGBUILDS_REPO_COMMIT:0:12})"
-pin_repo "$PKGBUILDS_REPO_URL" "$PKGBUILDS_REPO_COMMIT" "${build}/eos-pkgbuilds"
+say "overlay kopyalanıyor"
+cp -a -- "${root}/overlay/." "$profile/"
 
-iso_pkgs="${iso_dir}/airootfs/root/packages"
-guvenos_pkgs="${iso_dir}/airootfs/usr/share/guvenos/pkg"
-# Eski paketler gitmesin; README gibi izlenen dosyalara dokunulmaz.
-rm -f -- "${iso_pkgs}/"*.pkg.tar.* "${guvenos_pkgs}/"*.pkg.tar.* 2>/dev/null || true
-install -d -- "$iso_pkgs" "$guvenos_pkgs"
-
-# calamares: makepkg -so ile kaynağı açar ve sadece hazırlar, sonra patch uygulanır,
-# sonra makepkg -ef ile derlenir. "git apply" burada kullanılmaz: eos-pkgbuilds bir git
-# deposu ve git apply, kaynağın bir kısmını sessizce atlayabiliyor. GNU patch kullanılır.
-echo "prepare.sh: calamares kaynağı hazırlanıyor"
-cal="${build}/eos-pkgbuilds/calamares"
-(cd -- "$cal" && rm -rf -- src pkg && rm -f -- calamares-*.pkg.tar.zst && makepkg -so)
+say "GuvenOS paketleri derleniyor"
+install -d -- "$repo" "$pkgs"
+guvenos_pkgs=(guvenos-secureboot guvenos-gpu guvenos-shell)
+for name in "${guvenos_pkgs[@]}"; do
+    src="${root}/packages/${name}"
+    [[ -f "${src}/PKGBUILD" ]] || die "PKGBUILD yok: $src"
+    rm -rf -- "${pkgs:?}/${name}"
+    cp -a -- "$src" "${pkgs}/${name}"
+    (cd -- "${pkgs}/${name}" && makepkg -sf --noconfirm)
+    shopt -s nullglob
+    built=("${pkgs}/${name}/${name}"-*.pkg.tar.zst)
+    shopt -u nullglob
+    (( ${#built[@]} == 1 )) || die "${name} paketi bulunamadı veya birden fazla"
+    cp -- "${built[0]}" "$repo/"
+done
+rm -f -- "$repo"/guvenos.db* "$repo"/guvenos.files*
 shopt -s nullglob
-cal_src=("${cal}/src/"calamares-*/)
+pkgfiles=("$repo"/*.pkg.tar.zst)
 shopt -u nullglob
-(( ${#cal_src[@]} == 1 )) || die "calamares kaynak dizini bulunamadı veya birden fazla"
-cal_src="${cal_src[0]%/}"
-
-patch -p1 --batch --forward -d "$cal_src" -i "${root}/patches/calamares/0001-bootloader-only-systemd-boot.patch"
-ui="${cal_src}/src/modules/packagechooserq/UEFI.qml"
-[[ "$(grep -c '^        visible: false$' "$ui")" == 2 ]] \
-    || die "calamares yaması uygulanmadı: $ui içinde iki 'visible: false' bekleniyordu"
-
-echo "prepare.sh: calamares derleniyor"
-(cd -- "$cal" && makepkg -ef)
-shopt -s nullglob
-calamares_pkgs=("${cal}/"calamares-*.pkg.tar.zst)
-shopt -u nullglob
-(( ${#calamares_pkgs[@]} == 1 )) || die "calamares paketi bulunamadı veya birden fazla"
-cp -- "${calamares_pkgs[0]}" "$iso_pkgs/"
-
-echo "prepare.sh: guvenos-secureboot derleniyor"
-rm -rf -- "${build}/guvenos-secureboot"
-cp -a -- "${root}/packages/guvenos-secureboot" "${build}/guvenos-secureboot"
-(cd -- "${build}/guvenos-secureboot" && makepkg -sf)
-shopt -s nullglob
-gpkgs=("${build}/guvenos-secureboot/"guvenos-secureboot-*.pkg.tar.zst)
-shopt -u nullglob
-(( ${#gpkgs[@]} == 1 )) || die "guvenos-secureboot paketi bulunamadı veya birden fazla"
-cp -- "${gpkgs[0]}" "$iso_pkgs/"
-cp -- "${gpkgs[0]}" "$guvenos_pkgs/"
+repo-add --quiet "$repo/guvenos.db.tar.zst" "${pkgfiles[@]}"
 
 # ISO imzalama için shim dosyaları (build.sh GUVENOS_SHIM_DIR olarak kullanır).
-rm -rf -- "${build}/shim"
 install -d -- "${build}/shim"
-bsdtar -xf "${gpkgs[0]}" -C "${build}/shim" usr/share/guvenos-secureboot
+shopt -s nullglob
+secure_pkg=("$repo"/guvenos-secureboot-*.pkg.tar.zst)
+shopt -u nullglob
+bsdtar -xf "${secure_pkg[0]}" -C "${build}/shim" usr/share/guvenos-secureboot
 
-echo "prepare.sh: upstream prepare.sh çalıştırılıyor"
-(cd -- "$iso_dir" && ./prepare.sh)
+say "[guvenos] deposu ayarlanıyor"
+# pacstrap (derleme) yerel depoyu build/repo üzerinden alır; ISO içindeki kopya yolu farklıdır.
+profile_conf_section() {  # YOL
+    printf '\n[guvenos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$1"
+}
+profile_conf_section "$repo" >> "$profile/pacman.conf"
+# Canlı sistemde yol /usr/share/guvenos/repo olur; kurulum bu yolu pacstrap'ta kullanır.
+install -d -- "$profile/airootfs/usr/share/guvenos/repo"
+cp -a -- "$repo/." "$profile/airootfs/usr/share/guvenos/repo/"
+install -d -- "$profile/airootfs/etc"
+cp -- "$profile/pacman.conf" "$profile/airootfs/etc/pacman.conf"
+# Canlı /etc/pacman.conf'ta [guvenos] yolu ISO içi kopyayı gösterir; derleme yolu değil.
+sed -i -- "s|^Server = file://${repo}\$|Server = file:///usr/share/guvenos/repo|" "$profile/airootfs/etc/pacman.conf"
+grep -q '^Server = file:///usr/share/guvenos/repo$' "$profile/airootfs/etc/pacman.conf" \
+    || die "canlı pacman.conf yolu ayarlanamadı"
 
-echo "prepare.sh: tamam. Paketler: ${iso_pkgs}"
+say "tamam. Profil: ${profile}"

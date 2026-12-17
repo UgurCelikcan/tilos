@@ -2,10 +2,7 @@
 # Bir değer değişirse patch'lerin hâlâ uyduğu test edilmelidir.
 # Debian shim paketlerinin URL'leri ve SHA256'ları packages/guvenos-secureboot/PKGBUILD içinde tutulur.
 
-# EndeavourOS ISO profili (patch'ler bu commit'e göre üretildi)
-ISO_REPO_URL="https://github.com/endeavouros-team/EndeavourOS-ISO.git"
-ISO_REPO_COMMIT="1a864d4fd479d7747df991990da75941380139d3"
-
-# EndeavourOS PKGBUILD deposu (calamares için)
-PKGBUILDS_REPO_URL="https://github.com/endeavouros-team/PKGBUILDS.git"
-PKGBUILDS_REPO_COMMIT="72b56a6d37f5259c52f8e5f09df88202e28745f3"
+# archiso: releng profili ve mkarchiso. Tag v92 bir annotated tag; derleme commit'e sabitlenir.
+ARCHISO_REPO_URL="https://gitlab.archlinux.org/archlinux/archiso.git"
+ARCHISO_TAG="v92"
+ARCHISO_COMMIT="8e3ead17e1e5cfde503534d23be918b8787d3dd3"
