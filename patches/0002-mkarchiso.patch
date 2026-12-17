@@ -1,5 +1,5 @@
 diff --git a/archiso/mkarchiso b/archiso/mkarchiso
-index c5ca4b5..2f3abf7 100755
+index c5ca4b5..ef843b7 100755
 --- a/archiso/mkarchiso
 +++ b/archiso/mkarchiso
 @@ -488,6 +488,28 @@ _copy_boot_out_of_pacstrap_dir() {
@@ -71,7 +71,7 @@ index c5ca4b5..2f3abf7 100755
 -        "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
 +    # GuvenOS: the x64 fallback path is the Secure Boot chain (shim, signed loader, MokManager, certificate).
 +    # IA32 keeps the stock systemd-boot binary and is not used for Secure Boot.
-+    if [[ "${target_arch}" == 'X64' ]]; then
++    if [[ "${target_arch,,}" == 'x64' ]]; then
 +        _guvenos_copy_secureboot_chain
 +    else
 +        install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
