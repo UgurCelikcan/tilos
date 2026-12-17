@@ -1,0 +1,7 @@
+/keys/
+/build/
+/out/
+/agents/
+*.key
+*.pkg.tar.*
+*.iso
