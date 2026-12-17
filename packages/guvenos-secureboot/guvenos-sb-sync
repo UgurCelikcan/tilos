@@ -4,7 +4,7 @@
 #
 # İmzalanan dosyalar (yalnızca bu makineye ait olanlar):
 #   ESP/EFI/Linux/arch-*.efi         UKI (archinstall ve mkinitcpio adlandırması)
-#   ESP/vmlinuz-*                    düz çekirdek (UKI kullanılmayan kurulum)
+#   ESP/vmlinuz-linux*               düz Arch çekirdeği (UKI kullanılmayan kurulum)
 #   ESP/<machine-id>/*/linux, vmlinuz*   kernel-install düzeni
 # Diğer satıcıların dosyalarına dokunulmaz.
 set -euo pipefail
@@ -176,7 +176,7 @@ sign_file() {
 shopt -s nullglob
 machine_id=""
 [[ -r /etc/machine-id ]] && machine_id="$(cat /etc/machine-id)"
-for f in "$esp"/EFI/Linux/arch-*.efi "$esp"/vmlinuz-*; do
+for f in "$esp"/EFI/Linux/arch-*.efi "$esp"/vmlinuz-linux*; do
     sign_file "$f"
 done
 if [[ -n "$machine_id" && -d "$esp/$machine_id" ]]; then
