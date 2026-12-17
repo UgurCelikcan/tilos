@@ -85,6 +85,6 @@ exec qemu-system-x86_64 \
     -device ide-cd,drive=cd,bus=ide.0 \
     -boot order=dc \
     -device virtio-net-pci,netdev=n0 -netdev user,id=n0 \
-    -device virtio-vga \
+    -vga std \
     -serial "file:${state}/serial${suffix}.log" \
     "${display_args[@]}" "${monitor_args[@]}"
