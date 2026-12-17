@@ -1,0 +1,93 @@
+diff --git a/airootfs/root/guvenos-secureboot-calamares.sh b/airootfs/root/guvenos-secureboot-calamares.sh
+new file mode 100644
+index 0000000..7bf52f2
+--- /dev/null
++++ b/airootfs/root/guvenos-secureboot-calamares.sh
+@@ -0,0 +1,70 @@
++#!/usr/bin/env bash
++# Live ISO chroot içinde çalışır (run_before_squashfs.sh çağırır, sonra siler).
++# Calamares ayarlarına "secureboot" shellprocess adımını bootloader'dan hemen sonra ekler.
++# Kullanım: guvenos-secureboot-calamares.sh [CALAMARES_DIZINI]   (varsayılan /etc/calamares)
++set -euo pipefail
++
++dir="${1:-/etc/calamares}"
++modules="${dir}/modules"
++conf="${modules}/shellprocess_secureboot.conf"
++
++die() { echo "guvenos-secureboot-calamares: HATA: $*" >&2; exit 1; }
++
++[[ -d "$modules" ]] || die "$modules yok"
++
++# Dosya ${ROOT} içerir; tırnaklı heredoc ile olduğu gibi yazılır.
++cat > "$conf" <<'EOF'
++# SPDX-License-Identifier: CC0-1.0
++#
++# GuvenOS: hedef sisteme Secure Boot zincirini kurar (bootloader adımından sonra).
++---
++
++dontChroot: true
++
++verbose: true
++
++script:
++  - "/usr/bin/guvenos-installer-hook ${ROOT}"
++
++timeout: 900
++
++i18n:
++  name: "GuvenOS Secure Boot"
++EOF
++
++for f in settings_online.conf settings_offline.conf; do
++    path="${dir}/${f}"
++    [[ -f "$path" ]] || die "$path yok"
++    grep -q 'shellprocess@secureboot' "$path" && die "$path zaten düzenlenmiş"
++    [[ "$(grep -c '^sequence:' "$path")" == 1 ]] || die "$path: tek 'sequence:' satırı bekleniyordu"
++    [[ "$(grep -cE '^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$' "$path")" == 1 ]] \
++        || die "$path: tek '- bootloader' satırı bekleniyordu"
++
++    # Dosya CRLF ise eklenen satırlar da CRLF olur.
++    eol=""
++    [[ -n "$(tr -cd '\r' < "$path")" ]] && eol=$'\r'
++
++    # Satır satır bash ile: satır sonları (CR dahil) olduğu gibi kalır.
++    : > "$path.tmp"
++    while IFS= read -r line || [[ -n "$line" ]]; do
++        if [[ "$line" == sequence:* ]]; then
++            printf '%s\n' "- id:       secureboot${eol}" "  module:   shellprocess${eol}" \
++                "  config:   shellprocess_secureboot.conf${eol}" "${eol}" >> "$path.tmp"
++        fi
++        printf '%s\n' "$line" >> "$path.tmp"
++        if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$ ]]; then
++            ind="${line%%-*}"
++            printf '%s\n' "${ind}- shellprocess@secureboot${eol}" >> "$path.tmp"
++        fi
++    done < "$path"
++    mv -f -- "$path.tmp" "$path"
++
++    # Kontrol: instance var, exec adımı bootloader'ın hemen ardında.
++    [[ "$(grep -c '^- id:[[:space:]]*secureboot' "$path")" == 1 ]] || die "$path: instance eklenmedi"
++    [[ "$(grep -c 'shellprocess@secureboot' "$path")" == 1 ]] || die "$path: exec adımı eklenmedi"
++    bl="$(grep -nE '^[[:space:]]*-[[:space:]]+bootloader[[:space:]]*$' "$path" | cut -d: -f1)"
++    sb="$(grep -n 'shellprocess@secureboot' "$path" | cut -d: -f1)"
++    (( sb == bl + 1 )) || die "$path: exec adımı bootloader'ın hemen ardında değil"
++done
++
++echo "guvenos-secureboot-calamares: ayarlar tamam ($dir)"
+diff --git a/run_before_squashfs.sh b/run_before_squashfs.sh
+index f4b9612..715fb08 100755
+--- a/run_before_squashfs.sh
++++ b/run_before_squashfs.sh
+@@ -116,6 +116,12 @@ pacman -Sy
+ pacman -U --noconfirm --needed -- "/root/packages/"*".pkg.tar.zst"
+ rm -rf "/root/packages/"
+ 
++# change for GuvenOS start
++echo "---> GuvenOS: Calamares ayarina secureboot adimi ekle --->"
++/bin/bash "/root/guvenos-secureboot-calamares.sh" || exit 1
++rm -f "/root/guvenos-secureboot-calamares.sh"
++# change for GuvenOS end
++
+ echo "---> Enable systemd services in case needed --->"
+ echo " --> per default now in airootfs/etc/systemd/system/multi-user.target.wants"
+ #systemctl enable NetworkManager.service systemd-timesyncd.service bluetooth.service firewalld.service
