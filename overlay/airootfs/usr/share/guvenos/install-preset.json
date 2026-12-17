@@ -3,7 +3,8 @@
     "locale_config": {
         "kb_layout": "trq",
         "sys_lang": "en_US.UTF-8",
-        "sys_enc": "UTF-8"
+        "sys_enc": "UTF-8",
+        "console_font": "ter-v16n"
     },
     "timezone": "Europe/Istanbul",
     "bootloader_config": {
