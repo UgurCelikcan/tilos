@@ -15,7 +15,8 @@ crt="${keydir}/MOK.crt"
 cer="${keydir}/MOK.cer"
 share=/usr/share/guvenos-secureboot
 sdboot_src=/usr/lib/systemd/boot/efi/systemd-bootx64.efi
-sdboot_signed="${sdboot_src}.signed"
+# İmzalı systemd-boot, paket dizinine (/usr) değil anahtar dizinine yazılır.
+sdboot_signed="${keydir}/systemd-bootx64.efi.signed"
 label=GuvenOS
 loader_guvenos='\EFI\guvenos\shimx64.efi'
 loader_systemd='\EFI\systemd\systemd-bootx64.efi'
