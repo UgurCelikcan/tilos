@@ -1,14 +1,13 @@
-diff --git a/mkarchiso b/mkarchiso
-index 79df6fd..4dac4d8 100755
---- a/mkarchiso
-+++ b/mkarchiso
-@@ -510,6 +510,31 @@ _copy_boot_out_of_pacstrap_dir() {
+diff --git a/archiso/mkarchiso b/archiso/mkarchiso
+index c5ca4b5..2f3abf7 100755
+--- a/archiso/mkarchiso
++++ b/archiso/mkarchiso
+@@ -488,6 +488,28 @@ _copy_boot_out_of_pacstrap_dir() {
      _msg_info "Done!"
  }
  
-+# change for GuvenOS start
-+
-+# Sign the kernels in boot_dir with the ISO's MOK key (GUVENOS_MOK_KEY, GUVENOS_MOK_CRT).
++# GuvenOS: sign the kernels in boot_dir with the ISO's MOK key (GUVENOS_MOK_KEY, GUVENOS_MOK_CRT).
++# Runs before the kernel is copied to the ISO 9660 tree and the FAT image.
 +_guvenos_sign_boot() {
 +    local kernel
 +    local -a kernels=()
@@ -29,17 +28,15 @@ index 79df6fd..4dac4d8 100755
 +    _msg_info "Done!"
 +}
 +
-+# change for GuvenOS end
-+
  # Copy kernel and initramfs to ISO 9660
  _make_boot_on_iso9660() {
      local ucode_image
-@@ -856,13 +881,48 @@ _make_bootmode_uefi-x64.grub.eltorito() {
+@@ -848,13 +870,45 @@ _make_bootmode_uefi-x64.grub.eltorito() {
      return 1
  }
  
-+# GuvenOS: x64 Secure Boot chain. shim is BOOTx64.EFI, the systemd-boot binary is signed with the ISO key as
-+# grubx64.efi (shim looks for that name), and MokManager sits beside shim. The DER certificate is for enrollment.
++# GuvenOS: x64 Secure Boot chain. shim is BOOTx64.EFI, the systemd-boot binary signed with the ISO key is
++# grubx64.efi (shim looks for that name), MokManager sits beside shim. The DER certificate is for enrollment.
 +_guvenos_copy_secureboot_chain() {
 +    local sdboot="${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
 +    local sdboot_signed="${work_dir}/systemd-bootx64.efi.signed"
@@ -58,14 +55,12 @@ index 79df6fd..4dac4d8 100755
 +    sbsign --key "${GUVENOS_MOK_KEY}" --cert "${GUVENOS_MOK_CRT}" --output "${sdboot_signed}" "${sdboot}"
 +    sbverify --cert "${GUVENOS_MOK_CRT}" "${sdboot_signed}"
 +
-+    # MokManager and the loader first, shim last
++    install -d -m 0755 -- "${isofs_dir}/EFI/BOOT"
 +    install -m 0644 -- "${sdboot_signed}" "${isofs_dir}/EFI/BOOT/grubx64.efi"
 +    install -m 0644 -- "${GUVENOS_SHIM_DIR}/mmx64.efi" "${isofs_dir}/EFI/BOOT/mmx64.efi"
 +    install -m 0644 -- "${GUVENOS_SHIM_DIR}/shimx64.efi" "${isofs_dir}/EFI/BOOT/BOOTx64.EFI"
 +    openssl x509 -in "${GUVENOS_MOK_CRT}" -outform DER -out "${isofs_dir}/EFI/ENROLL-KEY.cer"
 +}
-+
-+# change for GuvenOS end
 +
  # Copy UEFI-architecture-specific files
  _make_common_bootmode_uefi.systemd-boot_copy_files() {
@@ -74,25 +69,22 @@ index 79df6fd..4dac4d8 100755
 -    # Copy systemd-boot EFI binary to the default/fallback boot path
 -    install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
 -        "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
-+    # change for GuvenOS start
-+    if [[ "$target_arch" == 'x64' ]]; then
++    # GuvenOS: the x64 fallback path is the Secure Boot chain (shim, signed loader, MokManager, certificate).
++    # IA32 keeps the stock systemd-boot binary and is not used for Secure Boot.
++    if [[ "${target_arch}" == 'X64' ]]; then
 +        _guvenos_copy_secureboot_chain
 +    else
-+        # Copy systemd-boot EFI binary to the default/fallback boot path
 +        install -m 0644 -- "${pacstrap_dir}/usr/lib/systemd/boot/efi/systemd-boot${target_arch,,}.efi" \
 +            "${isofs_dir}/EFI/BOOT/BOOT${target_arch}.EFI"
 +    fi
-+    # change for GuvenOS end
  
      # edk2-shell based UEFI shell
      # shell*.efi is picked up automatically when on /
-@@ -1890,6 +1950,9 @@ _build_iso_base() {
+@@ -1866,6 +1920,7 @@ _build_iso_base() {
      fi
      _run_once _make_customize_airootfs
      _run_once _copy_boot_out_of_pacstrap_dir
-+    # change for GuvenOS start
 +    _run_once _guvenos_sign_boot
-+    # change for GuvenOS end
  
      if (( use_stubble )); then
          _run_once _make_stubble_efi

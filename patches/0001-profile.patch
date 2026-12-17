@@ -1,0 +1,109 @@
+diff --git a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+AA64.conf b/configs/releng/efiboot/loader/entries/03-archiso-memtest86+AA64.conf
+deleted file mode 100644
+index c3e4e98..0000000
+--- a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+AA64.conf
++++ /dev/null
+@@ -1,4 +0,0 @@
+-title    Memtest86+
+-sort-key 03
+-efi      /boot/memtest86+/memtest86aa64.efi
+-architecture AA64
+diff --git a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+IA32.conf b/configs/releng/efiboot/loader/entries/03-archiso-memtest86+IA32.conf
+deleted file mode 100644
+index 4beb9ae..0000000
+--- a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+IA32.conf
++++ /dev/null
+@@ -1,4 +0,0 @@
+-title    Memtest86+
+-sort-key 03
+-efi      /boot/memtest86+/memtest86ia32.efi
+-architecture IA32
+diff --git a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+LOONGARCH64.conf b/configs/releng/efiboot/loader/entries/03-archiso-memtest86+LOONGARCH64.conf
+deleted file mode 100644
+index 08ccbdb..0000000
+--- a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+LOONGARCH64.conf
++++ /dev/null
+@@ -1,4 +0,0 @@
+-title    Memtest86+
+-sort-key 03
+-efi      /boot/memtest86+/memtest86loongarch64.efi
+-architecture LOONGARCH64
+diff --git a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+x64.conf b/configs/releng/efiboot/loader/entries/03-archiso-memtest86+x64.conf
+deleted file mode 100644
+index baaa80b..0000000
+--- a/configs/releng/efiboot/loader/entries/03-archiso-memtest86+x64.conf
++++ /dev/null
+@@ -1,4 +0,0 @@
+-title    Memtest86+
+-sort-key 03
+-efi      /boot/memtest86+/memtest86x64.efi
+-architecture x64
+diff --git a/configs/releng/packages.x86_64 b/configs/releng/packages.x86_64
+index b0479bc..617e78e 100644
+--- a/configs/releng/packages.x86_64
++++ b/configs/releng/packages.x86_64
+@@ -21,7 +21,6 @@ dmraid
+ dnsmasq
+ dosfstools
+ e2fsprogs
+-edk2-shell
+ efibootmgr
+ espeakup
+ ethtool
+@@ -36,6 +35,9 @@ gpm
+ gptfdisk
+ grml-zsh-config
+ grub
++guvenos-gpu
++guvenos-secureboot
++guvenos-shell
+ hdparm
+ hyperv
+ intel-ucode
+@@ -62,12 +64,12 @@ man-pages
+ mc
+ mdadm
+ memtest86+
+-memtest86+-efi
+ mkinitcpio
+ mkinitcpio-archiso
+ mkinitcpio-nfs-utils
+ mmc-utils
+ modemmanager
++mokutil
+ mtools
+ nano
+ nbd
+diff --git a/configs/releng/profiledef.sh b/configs/releng/profiledef.sh
+index f005b01..a663a27 100644
+--- a/configs/releng/profiledef.sh
++++ b/configs/releng/profiledef.sh
+@@ -1,17 +1,17 @@
+ #!/usr/bin/env bash
+ # shellcheck disable=SC2034
+ 
+-iso_name="archlinux"
+-iso_label="ARCH_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
+-iso_publisher="Arch Linux <https://archlinux.org>"
+-iso_application="Arch Linux Live/Rescue DVD"
++iso_name="GuvenOS"
++iso_label="GUVENOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
++iso_publisher="GuvenOS (resmi degil, Arch Linux tabanli)"
++iso_application="GuvenOS Live (Arch Linux tabanli)"
+ iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
+ install_dir="arch"
+ bootmodes=('bios.syslinux'
+            'uefi.systemd-boot')
+ pacman_conf="pacman.conf"
+ airootfs_image_type="squashfs"
+-airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86,arm64' '-b' '1M' '-Xdict-size' '1M')
++airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')
+ bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
+ kernel_params_aarch64="clk_ignore_unused pd_ignore_unused arm64.nopauth"
+ file_permissions=(
+@@ -22,4 +22,5 @@ file_permissions=(
+   ["/usr/local/bin/choose-mirror"]="0:0:755"
+   ["/usr/local/bin/Installation_guide"]="0:0:755"
+   ["/usr/local/bin/livecd-sound"]="0:0:755"
++  ["/usr/local/bin/kur"]="0:0:755"
+ )
