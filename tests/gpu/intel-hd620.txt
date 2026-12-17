@@ -1,0 +1,1 @@
+00:02.0 VGA compatible controller [0300]: Intel Corporation Kaby Lake GT2 [UHD Graphics 620] [8086:5917] (rev 02)

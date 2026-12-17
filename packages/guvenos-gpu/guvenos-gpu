@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# guvenos-gpu: ekran kartlarını algılar, uygun sürücüyü önerir ve isteğe bağlı olarak kurar.
+#
+# Kullanım:
+#   guvenos-gpu            algıla, öner, sor, kur
+#   guvenos-gpu --list     yalnızca algıla ve öner (değişiklik yok)
+#   guvenos-gpu --dry-run  kurulacak paketleri ve komutları göster (değişiklik yok)
+#
+# NVIDIA kart ailesi PCI cihaz kimliğine göre seçilir (NVIDIA "Current NVIDIA GPUs" listesi,
+# sürüm 580.126.09 ve 470.256.02 belgeleri):
+#   >= 0x1e00                              Turing ve sonrası  -> nvidia-open-dkms (resmî depo)
+#   0x1340 - 0x1dff                        Maxwell/Pascal/Volta -> nvidia-580xx-dkms (AUR) ya da nouveau
+#   KEPLER_IDS listesi (aşağıda)           Kepler             -> nvidia-470xx-dkms (AUR) ya da nouveau
+#   diğer                                  eski ya da bilinmeyen -> nouveau
+# Kepler için numerik aralık kullanılmaz: 0x1080 gibi Fermi kimlikleri bu aralığa düşer.
+# AUR paketleri kullanıcılar tarafından gönderilir; her biri gösterilir ve açık onay ister.
+# Yeni sürücü kurulmadan mevcut sürücü kaldırılmaz.
+set -euo pipefail
+
+# 470 belgesinde olup 580 belgesinde olmayan, 0x1340 altındaki kimlikler + 0x137D (GeForce 940A).
+KEPLER_IDS=" 0FC0 0FC1 0FC2 0FC6 0FC8 0FC9 0FD2 0FE3 0FF3 0FF9 0FFA 0FFD 0FFE 0FFF 1001 1004 1005 1007 1008 100A 100C 1021 1022 1023 1024 1026 1027 1028 1029 102A 102D 103A 103C 1180 1183 1184 1185 1187 1188 1189 118A 118E 118F 1193 1194 1195 1199 11B4 11BA 11C0 11C2 11C3 11C4 11C5 11C6 11C8 11CB 11E3 11FA 1280 1281 1282 1284 1286 1287 1288 1289 128B 1290 1292 1295 1299 137D "
+
+mode="install"
+case "${1:-}" in
+    "") ;;
+    --list) mode="list" ;;
+    --dry-run) mode="dry" ;;
+    -h|--help)
+        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+        exit 0 ;;
+    *) echo "guvenos-gpu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+esac
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'UYARI: %s\n' "$*" >&2; }
+die() { printf 'HATA: %s\n' "$*" >&2; exit 1; }
+
+# lspci çıktısı. Test için GUVENOS_LSPCI_FILE, bir dosyadan okunmasını sağlar.
+read_lspci() {
+    if [[ -n "${GUVENOS_LSPCI_FILE:-}" ]]; then
+        cat -- "$GUVENOS_LSPCI_FILE"
+    else
+        command -v lspci >/dev/null || die "lspci yok; 'pciutils' paketini kurun"
+        lspci -nn
+    fi
+}
+
+# Bir lspci satırı ekran kartı mı (sınıf 03xx)? Öyleyse "vendor device" döner.
+gpu_ids_of_line() {
+    local line="$1" ids
+    grep -qE '\[03[0-9a-fA-F]{2}\]:' <<<"$line" || return 1
+    ids="$(grep -oE '\[[0-9a-fA-F]{4}:[0-9a-fA-F]{4}\]' <<<"$line" | tail -n1 | tr -d '[]')"
+    [[ -n "$ids" ]] || return 1
+    printf '%s\n' "${ids,,}"
+}
+
+vendor_name() {
+    case "$1" in
+        8086) echo Intel ;;
+        1002|1022) echo AMD ;;
+        10de) echo NVIDIA ;;
+        *) echo "bilinmeyen ($1)" ;;
+    esac
+}
+
+# NVIDIA kart ailesi: turing | maxwell | kepler | eski
+nvidia_family() {
+    local dev="${1^^}" n
+    n=$((16#$dev))
+    # Kepler önce ve listeyle kontrol edilir: 0x137D Maxwell aralığında ama Kepler'dir.
+    if [[ "$KEPLER_IDS" == *" $dev "* ]]; then
+        echo kepler
+    elif (( n >= 0x1e00 )); then
+        echo turing
+    elif (( n >= 0x1340 )); then
+        echo maxwell
+    else
+        echo eski
+    fi
+}
+
+kernel_headers() {
+    # /usr/lib/modules/<sürüm>/pkgbase her kurulu çekirdeğin paket adını verir.
+    local pb name out=()
+    shopt -s nullglob
+    for pb in /usr/lib/modules/*/pkgbase; do
+        name="$(<"$pb")"
+        [[ -n "$name" ]] && out+=("${name}-headers")
+    done
+    shopt -u nullglob
+    (( ${#out[@]} )) && printf '%s\n' "${out[@]}" | sort -u
+}
+
+# ---- Algılama ----
+gpus=()   # satırlar: "vendor device satır"
+while IFS= read -r line; do
+    ids="$(gpu_ids_of_line "$line")" || continue
+    gpus+=("$ids|$line")
+done < <(read_lspci)
+
+if [[ "$mode" == install ]]; then
+    (( EUID != 0 )) || { echo "HATA: root olarak çalıştırmayın; AUR derlemesi normal kullanıcıdan yapılır. Pacman adımları sudo ister." >&2; exit 1; }
+fi
+
+say "GuvenOS ekran kartı algılama"
+say "------------------------------"
+if (( ${#gpus[@]} == 0 )); then
+    say "Ekran kartı bulunamadı (lspci sınıf 03xx kaydı yok). Değişiklik yapılmadı."
+    exit 0
+fi
+
+has_intel=0 has_amd=0 has_nvidia=0
+nv_dev=()
+for g in "${gpus[@]}"; do
+    ids="${g%%|*}"; line="${g#*|}"
+    vendor="${ids%%:*}"; device="${ids##*:}"
+    name="$(sed -E 's/^.*\[03[0-9a-fA-F]{2}\]: //; s/ \(rev [^)]*\)$//; s/ \[[0-9a-fA-F]{4}:[0-9a-fA-F]{4}\]$//' <<<"$line")"
+    say "  $(vendor_name "$vendor") [$vendor:$device]: $name"
+    case "$vendor" in
+        8086) has_intel=1 ;;
+        1002|1022) has_amd=1 ;;
+        10de) has_nvidia=1; nv_dev+=("$device") ;;
+    esac
+done
+
+hybrid=0
+if (( has_nvidia && (has_intel || has_amd) )); then
+    hybrid=1
+fi
+
+# ---- Plan ----
+official=()   # resmî depo paketleri
+aur=()        # AUR paket tabanları
+notes=()
+
+if (( has_intel )); then
+    official+=(mesa vulkan-intel intel-media-driver)
+fi
+if (( has_amd )); then
+    official+=(mesa vulkan-radeon)
+fi
+
+nv_choice="nouveau"
+if (( has_nvidia )); then
+    fam="$(nvidia_family "${nv_dev[0]}")"
+    case "$fam" in
+        turing)
+            official+=(nvidia-open-dkms nvidia-utils)
+            nv_choice="nvidia-open-dkms"
+            notes+=("NVIDIA Turing ve sonrası: resmî depodaki açık çekirdek modülü (nvidia-open-dkms).") ;;
+        maxwell)
+            notes+=("NVIDIA Maxwell/Pascal/Volta: iki seçenek var. nouveau resmî depodadır ve daha basittir.")
+            notes+=("nvidia-580xx-dkms AUR paketidir; kullanıcılar gönderir ve kurulumdan önce PKGBUILD gösterilir.")
+            nv_choice="ask-580" ;;
+        kepler)
+            notes+=("NVIDIA Kepler: nouveau resmî depodadır. nvidia-470xx-dkms AUR paketidir ve onay ister.")
+            nv_choice="ask-470" ;;
+        eski)
+            notes+=("Kart ailesi eski ya da tanınmıyor: nouveau önerilir.")
+            nv_choice="nouveau" ;;
+    esac
+    if (( hybrid )); then
+        official+=(nvidia-prime)
+        notes+=("Hibrit (iGPU + NVIDIA): nvidia-prime eklendi. Proprietary sürücüde 'prime-run', nouveau'da 'DRI_PRIME=1' kullanılır.")
+    fi
+fi
+
+# Kurulu çekirdekler için başlıklar: yalnızca proprietary NVIDIA DKMS sürücüleri gerektirir.
+headers=()
+if [[ "$nv_choice" == nvidia-open-dkms ]]; then
+    mapfile -t headers < <(kernel_headers)
+    (( ${#headers[@]} )) || warn "Kurulu çekirdek başlığı tespit edilemedi; başlık paketlerini elle kurun."
+fi
+
+say ""
+say "Öneri"
+say "------"
+if (( ${#notes[@]} == 0 && ${#official[@]} == 0 )); then
+    say "  Bu kart için otomatik sürücü önerisi yok. Sürücüyü elle seçin."
+fi
+for n in "${notes[@]}"; do say "  - $n"; done
+
+# AUR seçimi: Maxwell/Kepler için açık soru; nouveau her zaman ön seçilidir.
+if [[ "$nv_choice" == ask-580 || "$nv_choice" == ask-470 ]]; then
+    if [[ "$mode" == install && -t 0 ]]; then
+        if [[ "$nv_choice" == ask-580 ]]; then
+            say "  1) nvidia-580xx-dkms (AUR, kullanıcı gönderimi)"
+        else
+            say "  1) nvidia-470xx-dkms (AUR, kullanıcı gönderimi)"
+        fi
+        say "  2) nouveau (resmî depo, önerilir)"
+        read -r -p "Seçim [1/2, varsayılan 2]: " choice || choice=""
+    else
+        choice=2
+        say "  (Normal kurulum AUR seçeneğini sorar; varsayılan nouveau.)"
+    fi
+    if [[ "${choice:-2}" == 1 ]]; then
+        if [[ "$nv_choice" == ask-580 ]]; then
+            aur+=(nvidia-580xx-dkms nvidia-580xx-utils)
+        else
+            aur+=(nvidia-470xx-dkms nvidia-470xx-utils)
+        fi
+        mapfile -t headers < <(kernel_headers)
+    else
+        official+=(mesa vulkan-nouveau)
+    fi
+    nv_choice="chosen"
+elif [[ "$nv_choice" == nouveau ]] && (( has_nvidia )); then
+    official+=(mesa vulkan-nouveau)
+fi
+
+# Tekrarları at (ör. çift mesa).
+if (( ${#official[@]} )); then
+    mapfile -t official < <(printf '%s\n' "${official[@]}" | awk '!seen[$0]++')
+fi
+
+say ""
+say "Kurulacak (resmî depo): ${official[*]:-yok}"
+(( ${#headers[@]} )) && say "Çekirdek başlıkları: ${headers[*]}"
+(( ${#aur[@]} )) && say "AUR (kullanıcı gönderimi): ${aur[*]}"
+if [[ "$mode" == list ]]; then
+    say ""
+    say "Yalnızca algılama (--list): hiçbir şey kurulmadı."
+    exit 0
+fi
+if [[ "$mode" == dry ]]; then
+    say ""
+    say "Deneme (--dry-run): komutlar çalıştırılmadı."
+    (( ${#official[@]} )) && say "  sudo pacman -S --needed ${official[*]} ${headers[*]:-}"
+    (( ${#aur[@]} )) && say "  AUR: her paket için git clone, PKGBUILD gösterimi, onay, makepkg (kullanıcı olarak), sudo pacman -U"
+    exit 0
+fi
+
+say ""
+read -r -p "Kurulum yapılsın mı? [e/H]: " go || go=""
+case "$go" in
+    e|E|y|Y|evet) ;;
+    *) say "Kurulum iptal edildi. Değişiklik yapılmadı."; exit 0 ;;
+esac
+
+# 1) Resmî paketler: önce kurulur. Mevcut sürücü kaldırılmaz; pacman çakışmada sorar.
+if (( ${#official[@]} + ${#headers[@]} )); then
+    sudo pacman -S --needed -- "${official[@]}" "${headers[@]}"
+fi
+
+# 2) AUR paketleri: önce derlenir, sonra kurulur. Derleme normal kullanıcıdadır.
+if (( ${#aur[@]} )); then
+    workdir="${XDG_CACHE_HOME:-$HOME/.cache}/guvenos-gpu"
+    mkdir -p -- "$workdir"
+    built=()
+    for pkg in "${aur[@]}"; do
+        dir="${workdir}/${pkg}"
+        rm -rf -- "$dir"
+        say ""
+        say "AUR paketi: $pkg"
+        say "  Bu paket AUR'da kullanıcılar tarafından gönderilmiştir; GuvenOS ekibi incelemez."
+        say "  Kaynak: https://aur.archlinux.org/${pkg}.git"
+        git clone --quiet -- "https://aur.archlinux.org/${pkg}.git" "$dir"
+        say "----- PKGBUILD başlangıcı -----"
+        cat -- "$dir/PKGBUILD"
+        say "----- PKGBUILD sonu -----"
+        read -r -p "Bu PKGBUILD'i okudunuz ve $pkg derlensin mi? [e/H]: " ok || ok=""
+        case "$ok" in
+            e|E|y|Y|evet) ;;
+            *) die "$pkg için onay verilmedi; hiçbir AUR paketi kurulmadı." ;;
+        esac
+        (cd -- "$dir" && makepkg -s --needed) || die "$pkg derlenemedi"
+        shopt -s nullglob
+        files=("$dir"/*.pkg.tar.*)
+        shopt -u nullglob
+        built+=("${files[@]}")
+    done
+    (( ${#built[@]} )) || die "AUR derlemesinden paket çıkmadı"
+    sudo pacman -U --needed -- "${built[@]}"
+fi
+
+say ""
+say "Tamam. Yeniden başlatmanız önerilir (sürücü modülleri açılışta yüklenir)."

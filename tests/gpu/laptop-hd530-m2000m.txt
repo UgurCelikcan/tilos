@@ -1,0 +1,2 @@
+00:02.0 VGA compatible controller [0300]: Intel Corporation Skylake GT2 [HD Graphics 530] [8086:191b] (rev 06)
+01:00.0 3D controller [0302]: NVIDIA Corporation GM107GLM [Quadro M2000M] [10de:13b0] (rev a2)

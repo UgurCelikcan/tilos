@@ -1,0 +1,1 @@
+00:14.0 USB controller [0c03]: Intel Corporation Device [8086:a36d]
