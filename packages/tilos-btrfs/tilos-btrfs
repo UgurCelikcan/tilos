@@ -37,7 +37,6 @@ yes=0
 gui=0
 restore_n=""
 MISSING=()
-WANT_GUI=0
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'UYARI: %s\n' "$*" >&2; }
@@ -178,7 +177,6 @@ compute_packages() {
         is_installed "$p" || MISSING+=("$p")
     done
     if (( gui )) || has_gui; then
-        WANT_GUI=1
         is_installed btrfs-assistant || MISSING+=(btrfs-assistant)
     fi
 }

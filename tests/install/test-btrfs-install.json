@@ -76,31 +76,19 @@
                         "btrfs": [
                             {
                                 "mountpoint": "/",
-                                "name": "@",
-                                "options": [
-                                    "compress=zstd"
-                                ]
+                                "name": "@"
                             },
                             {
                                 "mountpoint": "/home",
-                                "name": "@home",
-                                "options": [
-                                    "compress=zstd"
-                                ]
+                                "name": "@home"
                             },
                             {
                                 "mountpoint": "/var/log",
-                                "name": "@log",
-                                "options": [
-                                    "compress=zstd"
-                                ]
+                                "name": "@log"
                             },
                             {
                                 "mountpoint": "/var/cache/pacman/pkg",
-                                "name": "@pkg",
-                                "options": [
-                                    "compress=zstd"
-                                ]
+                                "name": "@pkg"
                             }
                         ],
                         "dev_path": null,
@@ -114,7 +102,9 @@
                             "unit": "MiB",
                             "value": 20480
                         },
-                        "mount_options": [],
+                        "mount_options": [
+                            "compress=zstd"
+                        ],
                         "mountpoint": null,
                         "obj_id": "8e4b2d17-5f3a-4c9e-b6d0-7a1f9e2c3d02",
                         "start": {
