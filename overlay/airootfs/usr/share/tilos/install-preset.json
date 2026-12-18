@@ -15,6 +15,7 @@
         "tilos-secureboot",
         "tilos-gpu",
         "tilos-cpu",
+        "tilos-btrfs",
         "tilos-shell",
         "yay-bin",
         "base-devel",

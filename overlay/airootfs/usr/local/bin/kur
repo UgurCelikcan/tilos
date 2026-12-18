@@ -27,5 +27,6 @@ if ! curl -fsI --max-time 15 -o /dev/null https://archlinux.org/; then
     exit 1
 fi
 
+echo "kur: Disk menüsünde btrfs seçerseniz anlık görüntüler ve geri alma otomatik kurulur."
 echo "kur: archinstall açılıyor. Disk, kullanıcı ve parola menüde seçilir."
 exec archinstall --config "$preset"

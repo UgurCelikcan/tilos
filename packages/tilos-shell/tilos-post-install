@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tilos-post-install: archinstall, kurulum hedefinde (chroot içinde) genfstab'dan ÖNCE çalıştırır.
-# Yapılanlar: canlı depo ayarının temizlenmesi, Secure Boot eşitlemesi (ESP), zsh ve ~/.zshrc,
+# Yapılanlar: canlı depo ayarının temizlenmesi, Secure Boot eşitlemesi (ESP), btrfs anlık görüntü paketleri, zsh ve ~/.zshrc,
 # konsol fontu, /etc/issue ve konsol paleti. Secure Boot kurulamazsa kurulum başarısız olmaz; uyarı verilir.
 set -uo pipefail
 
@@ -78,5 +78,14 @@ if [[ -x /usr/bin/zsh ]]; then
     done < /etc/passwd
 else
     warn "zsh kurulu değil; kabuk ayarı atlandı."
+fi
+
+# 7) btrfs: kök btrfs ise snapper/snap-pac kurulur ve ilk açılış kurulumu etkinleştirilir. Hata kurulumu durdurmaz.
+if [[ -x /usr/bin/tilos-btrfs ]]; then
+    if /usr/bin/tilos-btrfs --install-packages --yes; then
+        info "btrfs anlık görüntü paketleri hazırlandı; ilk açılışta düzen kurulacak."
+    else
+        warn "btrfs anlık görüntü paketleri kurulamadı. Kurulu sistemde 'sudo tilos-btrfs' komutunu çalıştırın."
+    fi
 fi
 exit 0

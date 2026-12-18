@@ -1,0 +1,146 @@
+{
+    "_test_only": "TEST ONLY. btrfs düzenli kurulum testi (Hyper-V, disk /dev/sda). Alt birimler: @, @home, @log, @pkg. Önyükleyici systemd-boot, UKI. Bu dosya ISO'ya girmez.",
+    "archinstall-language": "English",
+    "hostname": "tilos",
+    "locale_config": {
+        "kb_layout": "trq",
+        "sys_lang": "en_US.UTF-8",
+        "sys_enc": "UTF-8",
+        "console_font": "ter-v16n"
+    },
+    "timezone": "Europe/Istanbul",
+    "bootloader_config": {
+        "bootloader": "Systemd-boot",
+        "uki": true
+    },
+    "kernels": [
+        "linux"
+    ],
+    "ntp": true,
+    "packages": [
+        "tilos-secureboot",
+        "tilos-gpu",
+        "tilos-cpu",
+        "tilos-btrfs",
+        "tilos-shell",
+        "yay-bin",
+        "base-devel",
+        "git"
+    ],
+    "custom_commands": [
+        "/usr/bin/tilos-post-install"
+    ],
+    "profile_config": {
+        "profile": {
+            "main": "Minimal"
+        }
+    },
+    "disk_config": {
+        "config_type": "manual_partitioning",
+        "device_modifications": [
+            {
+                "device": "/dev/sda",
+                "wipe": true,
+                "partitions": [
+                    {
+                        "btrfs": [],
+                        "dev_path": null,
+                        "flags": [
+                            "boot",
+                            "esp"
+                        ],
+                        "fs_type": "fat32",
+                        "size": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1024
+                        },
+                        "mount_options": [],
+                        "mountpoint": "/boot",
+                        "obj_id": "3c1f6a52-8d0e-4b7a-9e21-5a4d7f0c1b01",
+                        "start": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1
+                        },
+                        "status": "create",
+                        "type": "primary"
+                    },
+                    {
+                        "btrfs": [
+                            {
+                                "mountpoint": "/",
+                                "name": "@",
+                                "options": [
+                                    "compress=zstd"
+                                ]
+                            },
+                            {
+                                "mountpoint": "/home",
+                                "name": "@home",
+                                "options": [
+                                    "compress=zstd"
+                                ]
+                            },
+                            {
+                                "mountpoint": "/var/log",
+                                "name": "@log",
+                                "options": [
+                                    "compress=zstd"
+                                ]
+                            },
+                            {
+                                "mountpoint": "/var/cache/pacman/pkg",
+                                "name": "@pkg",
+                                "options": [
+                                    "compress=zstd"
+                                ]
+                            }
+                        ],
+                        "dev_path": null,
+                        "flags": [],
+                        "fs_type": "btrfs",
+                        "size": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 20480
+                        },
+                        "mount_options": [],
+                        "mountpoint": null,
+                        "obj_id": "8e4b2d17-5f3a-4c9e-b6d0-7a1f9e2c3d02",
+                        "start": {
+                            "sector_size": {
+                                "unit": "B",
+                                "value": 512
+                            },
+                            "unit": "MiB",
+                            "value": 1025
+                        },
+                        "status": "create",
+                        "type": "primary"
+                    }
+                ]
+            }
+        ]
+    },
+    "users": [
+        {
+            "username": "tester",
+            "!password": "tester-test-only",
+            "groups": [
+                "wheel"
+            ]
+        }
+    ],
+    "silent": true,
+    "no_pkg_lookups": true
+}

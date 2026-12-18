@@ -164,7 +164,7 @@ if grep -q '/home/' <<<"$live_active"; then
     die "canlı pacman.conf derleme makinesinin yolunu içeriyor"
 fi
 ok "canlı pacman.conf [tilos] yolu ISO içi"
-for f in usr/bin/tilos-sb-sync usr/bin/tilos-gpu usr/bin/tilos-cpu usr/bin/tilos-post-install usr/local/bin/kur \
+for f in usr/bin/tilos-sb-sync usr/bin/tilos-gpu usr/bin/tilos-cpu usr/bin/tilos-btrfs usr/bin/tilos-post-install usr/local/bin/kur \
          usr/lib/initcpio/post/99-tilos-sign; do
     sfs_has_file "$f" || die "ISO'da $f yok"
 done

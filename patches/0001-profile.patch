@@ -50,12 +50,13 @@ index b0479bc..6d5bd14 100644
  efibootmgr
  espeakup
  ethtool
-@@ -34,12 +33,16 @@ ghostty-terminfo
+@@ -34,12 +33,17 @@ ghostty-terminfo
  gpart
  gpm
  gptfdisk
 -grml-zsh-config
  grub
++tilos-btrfs
 +tilos-cpu
 +tilos-gpu
 +tilos-secureboot
