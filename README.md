@@ -164,7 +164,7 @@ kur
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
 Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
-(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. Disk,
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
 
 archinstall menüsünde diski elle bölümlendiriyorsanız FAT32 `/boot` bölümünde hem `boot` hem `esp` bayrağı olmalıdır;
@@ -176,6 +176,7 @@ Kurulum sonunda `tilos-post-install` hedef sistemde (genfstab'dan önce) çalı�
 - `tilos-sb-sync` ile ESP'yi makine anahtarıyla eşitler,
 - zsh'i kurar; kullanıcılara tek satırlık `~/.zshrc` yazar,
 - konsol fontunu ayarlar, `/etc/issue` ve konsol paletini kurar.
+- kök btrfs ise `snapper` ve `snap-pac` paketlerini kurar (ayrıntı: `tilos-btrfs`; hata kurulumu durdurmaz).
 
 ![archinstall sonu: UKI oluşturuldu, 99-tilos-sign çalıştı, "Installation completed without any errors"](assets/screenshots/kurulum-tamam.png)
 *archinstall sonu: UKI oluşturuldu, `99-tilos-sign` kancası çalıştı, kurulum hatasız tamamlandı.*
@@ -252,6 +253,38 @@ onay istenir).
 Mikrokod kurulduğunda initramfs/UKI, mkinitcpio'nun pacman kancasıyla yeniden üretilir (`usr/lib/firmware/*` izlenir).
 TILOS'un Secure Boot kancası yeni UKI'yi otomatik imzalar. Mikrokodun etkin olması için yeniden başlatın.
 
+### tilos-btrfs
+
+Kök dosya sistemi olarak **btrfs** seçmeniz önerilir: archinstall'ın disk menüsünde btrfs'i seçin. Seçerseniz kurulum sırasında
+`tilos-post-install` `snapper` ve `snap-pac` paketlerini kurar; ilk açılışta `tilos-btrfs` şunları ayarlar:
+
+- Kök alt birimi `@` için snapper yapılandırması. Anlık görüntüler üst düzey `@snapshots` alt biriminde tutulur ve `/.snapshots`
+  olarak bağlanır. archinstall `/.snapshots` dizinini `@` içinde iç içe oluşturduysa ve dizin boşsa otomatik taşınır; doluysa
+  silinmez, bir uyarı verilir.
+- Zamanlayıcılar: `snapper-timeline` (saatlik 5, günlük 7 anlık görüntü), `snapper-cleanup` ve btrfs scrub
+  (`btrfs-scrub@-.timer`).
+- `TILOS ilk kurulum` adlı ilk anlık görüntü.
+- `snap-pac`: her pacman işleminden önce ve sonra bir anlık görüntü.
+
+btrfs-assistant (grafik arayüz) yalnızca masaüstü oturumu algılanırsa kurulur. Masaüstünü sonradan eklediyseniz
+`sudo tilos-btrfs --gui` çalıştırın.
+
+Kullanım:
+
+- `tilos-btrfs --list`: durumu gösterir; hiçbir şeyi değiştirmez.
+- `tilos-btrfs --dry-run`: uygulanacak komutları gösterir; hiçbir şeyi değiştirmez.
+- `sudo tilos-btrfs`: planı gösterir, onay ister, uygular. Kök btrfs değilse hiçbir şey yapmaz; kök alt birimi `@` değilse reddeder.
+- `sudo tilos-btrfs --geri-al N`: kök sistemi N numaralı anlık görüntüye döndürür (numaralar: `snapper -c root list`). Her zaman
+  onay ister. Mevcut kök `@.yedek-TARİH-SAAT` adıyla saklanır ve yeniden başlatmadan sonra da durur; silmek için üst düzeyi
+  bağlayıp `btrfs subvolume delete` kullanılır. Yalnızca `@snapshots` düzeninde çalışır. İşlemden sonra yeniden başlatın.
+
+Anlık görüntüler `/boot` (ESP) bölümünü kapsamaz. Geri alınan kökteki çekirdek, ESP'deki UKI'den eski olabilir. Bu durumda
+`tilos-btrfs-cekirdek.service` açılışta uyuşmazlığı algılar, UKI'yi kök sistemdeki çekirdekten `mkinitcpio -P` ile yeniden
+üretir (`99-tilos-sign` imzalar) ve bir kez daha yeniden başlatmanızı ister.
+
+Önyükleme menüsünden bir anlık görüntüye doğrudan açılış desteklenmez: systemd-boot ve imzalı UKI kullanılır, grub-btrfs
+uygulanamaz. Geri alma için yukarıdaki komutu kullanın.
+
 ### AUR (yay)
 
 yay, AUR yardımcısıdır ve TILOS'ta önceden kuruludur (EndeavourOS'taki gibi). Paket `yay-bin` olarak yerel `[tilos]`
@@ -291,6 +324,8 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
   Turing/Maxwell/Kepler/Fermi, hibrit ve bilinmeyen).
 - `tests/cpu/run-tests.sh`: `tilos-cpu` için sahte `cpuinfo` ve pil dizinleriyle öneri denetimi (Intel ve AMD dizüstü,
   Intel masaüstü, Intel sanal makine, tlp'li dizüstü, zaten kurulu mikrokod, bilinmeyen üretici, `--dry-run` ve onaysız iptal).
+- `tests/btrfs/run-tests.sh`: `tilos-btrfs` için sahte bağlantı tablosu, oturum ve çekirdek dizinleriyle denetim (btrfs değil,
+  masaüstü var/yok, zaten kurulu paketler, kök `@` değil, `--dry-run`, onaysız iptal, geri alma koşulları, çekirdek uyumu).
 
 ## Bilinen sınırlar
 
@@ -311,6 +346,7 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 - Yalnızca **x86_64**. UEFI bellek testi (memtest86+ EFI) ve edk2 kabuğu kaldırıldı: imzasız oldukları için Secure Boot
   altında açılamazlar. BIOS memtest korunur.
 - archiso ve Arch paketleri değiştiğinde yamalar uyum sağlamayabilir; `upstream.lock` yalnızca belirtilen commit'i tanımlar.
+- Anlık görüntüler `/boot` (ESP) bölümünü kapsamaz; geri alma yalnızca kök alt birimini (`@`) döndürür.
 
 ---
 
@@ -457,7 +493,7 @@ In the live environment the session opens as root; `sudo` is not needed:
 kur
 ```
 
-`kur` checks UEFI and the internet connection (`iwctl` is used for wireless), then opens archinstall's normal interactive menu. The preset (`/usr/share/tilos/install-preset.json`) sets: systemd-boot and UKI, Turkish keyboard layout (`trq`), console font (`ter-v16n`), time zone `Europe/Istanbul`, and the packages `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. The disk, user and password are **not** in the preset; all of them are selected in the menu.
+`kur` checks UEFI and the internet connection (`iwctl` is used for wireless), then opens archinstall's normal interactive menu. The preset (`/usr/share/tilos/install-preset.json`) sets: systemd-boot and UKI, Turkish keyboard layout (`trq`), console font (`ter-v16n`), time zone `Europe/Istanbul`, and the packages `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. The disk, user and password are **not** in the preset; all of them are selected in the menu.
 
 If you partition the disk manually in the archinstall menu, the FAT32 `/boot` partition must have both the `boot` and `esp` flags; otherwise archinstall fails with "Could not detect ESP".
 
@@ -467,6 +503,7 @@ At the end of the installation, `tilos-post-install` runs on the target system (
 - It syncs the ESP with the machine key using `tilos-sb-sync`.
 - It installs zsh and writes a one-line `~/.zshrc` for each user.
 - It sets the console font and installs `/etc/issue` and the console palette.
+- If the root filesystem is btrfs, it installs `snapper` and `snap-pac` (details: `tilos-btrfs`; a failure does not stop the installation).
 
 ![End of archinstall: UKI built, 99-tilos-sign hook ran, "Installation completed without any errors"](assets/screenshots/kurulum-tamam.png)
 *End of archinstall: the UKI was built, the `99-tilos-sign` hook ran, and the installation completed without errors.*
@@ -524,6 +561,39 @@ Usage: `tilos-cpu --list` (detect only), `tilos-cpu --dry-run` (show the command
 
 When microcode is installed, the initramfs/UKI is regenerated by mkinitcpio's pacman hook (`usr/lib/firmware/*` is watched). TILOS's Secure Boot hook signs the new UKI automatically. Restart the machine for the microcode to take effect.
 
+### tilos-btrfs
+
+Choosing **btrfs** as the root filesystem is recommended: select btrfs in archinstall's disk menu. If you do, `tilos-post-install`
+installs `snapper` and `snap-pac` during installation, and on first boot `tilos-btrfs` sets up:
+
+- A snapper configuration for the root subvolume `@`. Snapshots are kept in a top-level `@snapshots` subvolume and mounted at
+  `/.snapshots`. If archinstall created `/.snapshots` nested inside `@` and it is empty, it is moved automatically; if it holds
+  snapshots, it is not deleted and a warning is shown.
+- Timers: `snapper-timeline` (5 hourly and 7 daily snapshots), `snapper-cleanup`, and the btrfs scrub
+  (`btrfs-scrub@-.timer`).
+- A first snapshot named `TILOS ilk kurulum` (TILOS first install).
+- `snap-pac`: one snapshot before and one after every pacman transaction.
+
+btrfs-assistant (graphical interface) is installed only when a desktop session is detected. If you add a desktop later, run
+`sudo tilos-btrfs --gui`.
+
+Usage:
+
+- `tilos-btrfs --list`: shows the status; changes nothing.
+- `tilos-btrfs --dry-run`: shows the commands that would run; changes nothing.
+- `sudo tilos-btrfs`: shows the plan, asks for confirmation, and applies it. If the root is not btrfs it does nothing; if the root
+  subvolume is not `@` it refuses.
+- `sudo tilos-btrfs --geri-al N`: restores the root to snapshot N (numbers: `snapper -c root list`). It always asks for
+  confirmation. The current root is kept as `@.yedek-DATE-TIME`, which remains after the restore; to delete it, mount the top level
+  and run `btrfs subvolume delete`. It works only with the `@snapshots` layout. Reboot after the operation.
+
+Snapshots do not cover the `/boot` (ESP) partition. The kernel in a restored root can be older than the UKI on the ESP. In that case
+`tilos-btrfs-cekirdek.service` detects the mismatch at boot, rebuilds the UKI from the kernel in the root with `mkinitcpio -P`
+(`99-tilos-sign` signs it), and asks you to reboot once more.
+
+Booting a snapshot directly from the boot menu is not supported: systemd-boot and a signed UKI are used, and grub-btrfs does not
+apply. Use the command above to roll back.
+
 ### AUR (yay)
 
 yay is the AUR helper and is pre-installed on TILOS (as on EndeavourOS). The package comes from the local `[tilos]` repository as `yay-bin`; its version is fixed in `upstream.lock` (`YAY_VERSION`). During the build, the AUR repository is pulled at this fixed commit; source addresses and sha256 values are verified by makepkg. `base-devel` and `git` are also installed, because they are needed to build AUR packages.
@@ -550,6 +620,7 @@ zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fast
 - `scripts/verify-iso.sh ISO`: checks that shim is signed by both Microsoft CAs; that `grubx64.efi` is signed with the ISO key and contains `.sbat`; that the kernels are signed; that `shellx64.efi` and unsigned memtest files are absent; that the private key is absent from the ISO tree and from `airootfs.sfs`; and that the local `[tilos]` repository is inside the ISO.
 - `tests/gpu/run-tests.sh`: suggestion checks for `tilos-gpu` with fake `lspci` output (cards: Intel, AMD, NVIDIA Turing/Maxwell/Kepler/Fermi, hybrid and unknown).
 - `tests/cpu/run-tests.sh`: suggestion checks for `tilos-cpu` with fake `cpuinfo` and battery directories (Intel and AMD laptops, Intel desktop, Intel virtual machine, laptop with tlp, microcode already installed, unknown vendor, `--dry-run`, and cancellation without confirmation).
+- `tests/btrfs/run-tests.sh`: checks for `tilos-btrfs` with a fake mount table, session and kernel directories (not btrfs, desktop present or absent, packages already installed, root not `@`, `--dry-run`, cancellation without confirmation, rollback preconditions, kernel match).
 
 <a id="en-known-limitations"></a>
 ## Known limitations
@@ -563,3 +634,4 @@ zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fast
 - Debian removes old `.deb` files. If the build cannot find the shim package, fetch the same file from snapshot.debian.org or update the URL and SHA256 values in `packages/tilos-secureboot/PKGBUILD`.
 - x86_64 only. The UEFI memory test (memtest86+ EFI) and the edk2 shell were removed: they are unsigned and cannot run under Secure Boot. The BIOS memtest is kept.
 - When archiso or Arch packages change, the patches may stop matching; `upstream.lock` only pins the specified commit.
+- Snapshots do not cover the `/boot` (ESP) partition; rollback restores only the root subvolume (`@`).

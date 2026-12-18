@@ -361,7 +361,10 @@ plan_and_run() {
     fi
     "$step"
     say ""
-    say "Tamam. Anlık görüntüleri listelemek için: snapper -c root list"
+    say "Tamam."
+    if [[ "$step" == run_setup ]]; then
+        say "Anlık görüntüleri listelemek için: snapper -c root list"
+    fi
 }
 
 show_status() {
