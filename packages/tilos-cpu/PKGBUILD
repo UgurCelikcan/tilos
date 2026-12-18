@@ -1,0 +1,15 @@
+# TILOS işlemci yardımcısı: cpuinfo ile algılar, mikrokod ve güç önerileri sunar, kurar (ayrıntı: tilos-cpu --help).
+pkgname=tilos-cpu
+pkgver=1.0
+pkgrel=1
+pkgdesc='TILOS islemci algilama ve mikrokod/guc yonetimi onericisi (Turkce cikti)'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('bash' 'pacman' 'sudo' 'coreutils' 'grep' 'gawk' 'systemd')
+source=('tilos-cpu')
+sha256sums=('SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/tilos-cpu" "${pkgdir}/usr/bin/tilos-cpu"
+}

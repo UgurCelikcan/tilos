@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# tilos-cpu: işlemciyi algılar, mikrokod ve güç yönetimi paketlerini önerir ve isteğe bağlı olarak kurar.
+#
+# Kullanım:
+#   tilos-cpu            algıla, öner, sor, kur
+#   tilos-cpu --list     yalnızca algıla ve öner (değişiklik yok)
+#   tilos-cpu --dry-run  kurulacak komutu göster (değişiklik yok)
+#
+# Öneriler yalnızca resmî depodaki paketlerdir (AUR kullanılmaz):
+#   Intel (fiziksel makine)   intel-ucode mikrokodu; thermald ısınmayı ve kısılmayı azaltır
+#   AMD (fiziksel makine)     amd-ucode mikrokodu; amd-pstate çekirdekte yerleşiktir, paket gerekmez
+#   Dizüstü (pil var)         power-profiles-daemon; tlp ya da auto-cpufreq zaten kuruluysa önerilmez
+#   Fiziksel makine           lm_sensors (sıcaklık okumaları)
+# Sanal makinede (cpuinfo içinde hypervisor bayrağı) mikrokod ve güç önerisi yapılmaz: mikrokodu ana makine uygular.
+# Kurulum tek bir pacman işlemidir. Hiçbir paket kaldırılmaz.
+# Test ortam değişkenleri: TILOS_CPUINFO_FILE, TILOS_POWER_SUPPLY_DIR, TILOS_INSTALLED_CMD.
+set -euo pipefail
+
+CPUINFO="${TILOS_CPUINFO_FILE:-/proc/cpuinfo}"
+POWER_DIR="${TILOS_POWER_SUPPLY_DIR:-/sys/class/power_supply}"
+
+mode="install"
+case "${1:-}" in
+    "") ;;
+    --list) mode="list" ;;
+    --dry-run) mode="dry" ;;
+    -h|--help)
+        awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+        exit 0 ;;
+    *) echo "tilos-cpu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+esac
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'HATA: %s\n' "$*" >&2; exit 1; }
+
+# /proc/cpuinfo içinde anahtarın ilk değerini yazar (ör. vendor_id, model name).
+cpu_field() {
+    awk -v key="$1" '
+        { name = $0; sub(/[ \t]*:.*$/, "", name) }
+        name == key { sub(/^[^:]*:[ \t]*/, ""); print; exit }
+    ' "$CPUINFO"
+}
+
+# Bir güç kaynağı dizininde "Battery" türü var mı? Sanal makinede sanal pil de görünür; çağıran bunu eler.
+has_battery() {
+    local t
+    [[ -d "$POWER_DIR" ]] || return 1
+    for t in "$POWER_DIR"/*/type; do
+        [[ -r "$t" ]] || continue
+        if [[ "$(<"$t")" == Battery ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Paket kurulu mu? Test için TILOS_INSTALLED_CMD "PAKET" ile çağrılır; yoksa pacman -Q kullanılır.
+is_installed() {
+    if [[ -n "${TILOS_INSTALLED_CMD:-}" ]]; then
+        "$TILOS_INSTALLED_CMD" "$1" >/dev/null 2>&1
+    else
+        pacman -Q "$1" >/dev/null 2>&1
+    fi
+}
+
+# ---- Algılama ----
+[[ -r "$CPUINFO" ]] || die "işlemci bilgisi okunamadı: $CPUINFO"
+
+vendor_id="$(cpu_field vendor_id)"
+case "$vendor_id" in
+    GenuineIntel) vendor=intel ;;
+    AuthenticAMD) vendor=amd ;;
+    *) vendor=other ;;
+esac
+case "$vendor" in
+    intel) vendor_label="Intel" ;;
+    amd) vendor_label="AMD" ;;
+    *) vendor_label="bilinmeyen (${vendor_id:-yok})" ;;
+esac
+model="$(cpu_field 'model name')"
+model="${model:-bilinmeyen}"
+threads="$(grep -c '^processor' "$CPUINFO" || true)"
+
+# hypervisor bayrağı: bayrak satırı boşlukla ayrılmış sözcükler içerir; tam sözcük olarak aranır.
+flags=" $(cpu_field flags) "
+case "$flags" in
+    *" hypervisor "*) vm=1 ;;
+    *) vm=0 ;;
+esac
+
+battery=0
+if has_battery; then
+    battery=1
+fi
+
+if (( vm )); then
+    env_text="sanal makine (hypervisor)"
+elif (( battery )); then
+    env_text="dizüstü (pil algılandı)"
+else
+    env_text="masaüstü (pil yok)"
+fi
+
+# Dizüstü: fiziksel makine ve pil var. Sanal makinedeki sanal pil dizüstü sayılmaz.
+laptop=0
+if (( vm == 0 && battery == 1 )); then
+    laptop=1
+fi
+
+# Güç yöneticisi zaten varsa power-profiles-daemon önerilmez.
+pm_existing=""
+for pm in tlp auto-cpufreq; do
+    if is_installed "$pm"; then
+        pm_existing="$pm"
+        break
+    fi
+done
+
+# ---- Plan ----
+recs=()   # "paket|açıklama" (sıra: mikrokod, thermald, güç profili, sensörler)
+notes=()  # paket içermeyen bilgi satırları
+
+case "$vendor" in
+    intel)
+        (( vm )) || recs+=("intel-ucode|Intel mikrokodu: işlemci hatalarına ve güvenlik düzeltmelerine yönelik yamalar. Açılışta yüklenir.")
+        ;;
+    amd)
+        (( vm )) || recs+=("amd-ucode|AMD mikrokodu: işlemci hatalarına ve güvenlik düzeltmelerine yönelik yamalar. Açılışta yüklenir.")
+        notes+=("AMD amd-pstate sürücüsü çekirdekte yerleşiktir; ek paket gerekmez.")
+        ;;
+    *)
+        notes+=("İşlemci üreticisi tanınmadı; mikrokod ve sıcaklık önerisi yapılmadı.")
+        ;;
+esac
+
+if (( vm )); then
+    notes+=("Sanal makine algılandı: mikrokodu ana makine uygular; mikrokod, thermald ve güç profili önerilmez.")
+else
+    if [[ "$vendor" == intel ]]; then
+        recs+=("thermald|Intel aşırı ısınmayı önler ve işlemcinin gereksiz yere kısılmasını (throttling) azaltır. thermald.service etkinleştirilir.")
+    fi
+    if (( laptop )); then
+        if [[ -n "$pm_existing" ]]; then
+            notes+=("Güç yöneticisi zaten kurulu ($pm_existing): power-profiles-daemon önerilmez, iki güç yöneticisi çakışır.")
+        else
+            recs+=("power-profiles-daemon|Denge, güç tasarrufu ve performans profilleri. power-profiles-daemon.service etkinleştirilir.")
+        fi
+    fi
+    recs+=("lm_sensors|sensors komutuyla işlemci ve kart sıcaklıklarını ve fan hızlarını okuyun. Hizmet gerektirmez.")
+fi
+
+installed=()
+missing=()
+services=()
+lines=()
+for r in "${recs[@]}"; do
+    pkg="${r%%|*}"
+    text="${r#*|}"
+    if is_installed "$pkg"; then
+        installed+=("$pkg")
+        continue
+    fi
+    missing+=("$pkg")
+    lines+=("  - $pkg: $text")
+    case "$pkg" in
+        thermald) services+=(thermald.service) ;;
+        power-profiles-daemon) services+=(power-profiles-daemon.service) ;;
+    esac
+done
+
+say "TILOS işlemci algılama"
+say "------------------------------"
+say "  Üretici: $vendor_label"
+say "  Model: $model"
+say "  İşlemci (mantıksal) sayısı: $threads"
+say "  Ortam: $env_text"
+say ""
+say "Öneri"
+say "------"
+if (( ${#lines[@]} == 0 && ${#notes[@]} == 0 )); then
+    say "  Bu işlemci için otomatik öneri yok."
+fi
+for l in "${lines[@]}"; do say "$l"; done
+for n in "${notes[@]}"; do say "  - $n"; done
+say ""
+say "Zaten kurulu: ${installed[*]:-yok}"
+say "Kurulacak (resmî depo): ${missing[*]:-yok}"
+
+if [[ "$mode" == list ]]; then
+    say ""
+    say "Yalnızca algılama (--list): hiçbir şey kurulmadı."
+    exit 0
+fi
+if (( ${#missing[@]} == 0 )); then
+    say ""
+    say "Kurulacak yeni paket yok. Değişiklik yapılmadı."
+    exit 0
+fi
+
+# Kök olarak ya da sudo ile çalışır; AUR yok, bu yüzden kök reddedilmez.
+prefix=()
+if (( EUID != 0 )); then
+    prefix=(sudo)
+fi
+pac=("${prefix[@]}" pacman -S --needed -- "${missing[@]}")
+
+if [[ "$mode" == dry ]]; then
+    say ""
+    say "Deneme (--dry-run): komutlar çalıştırılmadı."
+    say "  ${pac[*]}"
+    for s in "${services[@]}"; do
+        cmd=("${prefix[@]}" systemctl enable --now "$s")
+        say "  ${cmd[*]}"
+    done
+    exit 0
+fi
+
+if (( EUID != 0 )); then
+    command -v sudo >/dev/null || die "sudo yok; kök olarak çalıştırın ya da sudo kurun"
+fi
+
+say ""
+read -r -p "Kurulum yapılsın mı? [e/H]: " go || go=""
+case "$go" in
+    e|E|y|Y|evet) ;;
+    *) say "Kurulum iptal edildi. Değişiklik yapılmadı."; exit 0 ;;
+esac
+
+# 1) Tek pacman işlemi: çakışmada pacman sorar; hiçbir paket kaldırılmaz.
+"${pac[@]}"
+
+# 2) Yalnızca bu çalıştırmada listeye giren paketlerin servisleri etkinleştirilir.
+for s in "${services[@]}"; do
+    "${prefix[@]}" systemctl enable --now "$s"
+done
+
+say ""
+say "Tamam. Kurulan paketler: ${missing[*]}"
+for p in "${missing[@]}"; do
+    case "$p" in
+        intel-ucode|amd-ucode)
+            say "Mikrokod: initramfs/UKI, mkinitcpio'nun pacman kancasıyla yeniden üretilir (usr/lib/firmware/* izlenir)."
+            say "TILOS'un Secure Boot kancası yeni UKI'yi otomatik imzalar. Mikrokodun etkin olması için yeniden başlatın."
+            break ;;
+    esac
+done
