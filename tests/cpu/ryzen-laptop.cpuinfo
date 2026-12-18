@@ -1,0 +1,72 @@
+processor	: 0
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 1
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 2
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 3
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 4
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 5
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 6
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
+processor	: 7
+vendor_id	: AuthenticAMD
+cpu family	: 6
+model		: 94
+model name	: AMD Ryzen 7 5800H with Radeon Graphics
+stepping	: 3
+cpu MHz		: 2700.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ssbd ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves clzero irperf arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold vgif umip rdpid overflow_recov succor smca
+
