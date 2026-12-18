@@ -5,6 +5,8 @@ set -euo pipefail
 
 iso="${1:-}"
 root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+# shellcheck source=../upstream.lock
+. "${root}/upstream.lock"
 crt="${root}/keys/iso-MOK.crt"
 
 die() { echo "verify-iso.sh: HATA: $*" >&2; exit 1; }
@@ -151,6 +153,9 @@ sfs_cat() { unsquashfs -no-progress -cat "$sfs" "$1"; }
 sfs_has_file() { sfs_listing_has "(^|/)$1\$"; }
 sfs_has_file 'usr/share/tilos/repo/tilos.db.tar.zst' || die "ISO'da /usr/share/tilos/repo/tilos.db.tar.zst yok"
 ok "yerel [tilos] deposu ISO içinde"
+sfs_has_file "usr/share/tilos/repo/yay-bin-${YAY_VERSION}-x86_64.pkg.tar.zst" \
+    || die "ISO'da yay-bin-${YAY_VERSION} paketi yok"
+ok "yay-bin paketi ISO içindeki [tilos] deposunda"
 live_conf="$(sfs_cat etc/pacman.conf)"
 grep -q '^Server = file:///usr/share/tilos/repo$' <<<"$live_conf" \
     || die "canlı pacman.conf [tilos] yolu ISO içi yol değil"

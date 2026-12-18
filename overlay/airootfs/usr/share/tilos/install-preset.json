@@ -15,7 +15,10 @@
         "tilos-secureboot",
         "tilos-gpu",
         "tilos-cpu",
-        "tilos-shell"
+        "tilos-shell",
+        "yay-bin",
+        "base-devel",
+        "git"
     ],
     "custom_commands": [
         "/usr/bin/tilos-post-install"
