@@ -1,5 +1,5 @@
 {
-    "_test_only": "TEST ONLY. Sanal makine kurulum testi için. Disk /dev/vda sanal qcow2 diskidir. Bu dosya ISO'ya girmez.",
+    "_test_only": "TEST ONLY. Sanal makine kurulum testi için. Disk /dev/vda sanal qcow2 diskidir (QEMU). Hyper-V üzerinde disk /dev/sda'dır; bu dosyadaki device alanı orada /dev/sda olarak değiştirilmeli. Bu dosya ISO'ya girmez.",
     "archinstall-language": "English",
     "hostname": "tilos",
     "locale_config": {
@@ -11,8 +11,7 @@
     "timezone": "Europe/Istanbul",
     "bootloader_config": {
         "bootloader": "Systemd-boot",
-        "uki": true,
-        "removable": true
+        "uki": true
     },
     "kernels": [
         "linux"
@@ -42,7 +41,8 @@
                         "btrfs": [],
                         "dev_path": null,
                         "flags": [
-                            "boot"
+                            "boot",
+                            "esp"
                         ],
                         "fs_type": "fat32",
                         "size": {

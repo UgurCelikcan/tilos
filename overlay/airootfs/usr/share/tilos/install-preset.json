@@ -9,8 +9,7 @@
     "timezone": "Europe/Istanbul",
     "bootloader_config": {
         "bootloader": "Systemd-boot",
-        "uki": true,
-        "removable": true
+        "uki": true
     },
     "packages": [
         "tilos-secureboot",
