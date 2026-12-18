@@ -6,8 +6,33 @@ Hedef: canlı ISO ve kurulu sistem UEFI Secure Boot **açıkken** açılsın; ku
 TILOS resmî bir proje değildir. Arch Linux ile veya Arch Linux ekibiyle bir bağlantısı yoktur. Arch Linux'un
 archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
 
-**Durum:** Derleme ve sanal makine testi bu depoyla yapıldı; sonuçlar ve bilinen sınırlar aşağıda. Gerçek donanımda
-denenmedi. Önce sanal makinede deneyin.
+**Durum (2026-12-18):**
+
+- Canlı ISO, Secure Boot **açıkken** test edildi:
+  - QEMU (OVMF) ve Windows Hyper-V'de (Generation 2, Secure Boot şablonu "Microsoft UEFI Certificate Authority"): anahtar
+    kaydedilmeden shim reddeder ("Verification failed: (0x1A) Security Violation"). `EFI/ENROLL-KEY.cer` kaydedildikten
+    sonra canlı sistem açılır ve `mokutil --sb-state` "SecureBoot enabled" yazar.
+- Kurulum Hyper-V'de archinstall ile TILOS önayarıyla test edildi (test yapılandırması etkileşimsiz):
+  - Kurulum tamamlandı. Kurulu disk, makinenin kendi anahtarı kaydedildikten sonra Secure Boot açıkken açıldı.
+  - UKI, vmlinuz ve systemd-boot makinenin anahtarıyla imzalandı. `linux` paketi yeniden kurulunca yeni UKI otomatik
+    imzalandı ve açıldı.
+- Test edilmedi: gerçek donanım; NVIDIA tescilli sürücüsünün yüklenmesi; Windows yanında çift önyükleme; etkileşimli
+  `kur` menüsünün kendisi (test aynı önayarı kullandı).
+
+## Hızlı başlangıç (USB)
+
+Son kullanıcı için kısa yol:
+
+1. USB belleği yedekleyin; içindeki tüm veriler silinir. ISO'yu Rufus ile **DD Image** modunda yazın (Linux'ta `dd`).
+2. Windows BitLocker kullanıyorsa BitLocker kurtarma anahtarını elinizin altında bulundurun; firmware değişiklikleri
+   BitLocker'ı kurtarma ekranına geçirebilir.
+3. USB'den önyükleyin. Secure Boot **AÇIK** kalsın (ör. Lenovo'da F12).
+4. İlk açılışta "Security Violation" görünür: Enter'a basın, ardından birkaç saniye içinde bir tuşa basarak MokManager'ı
+   açın. [Tek seferlik anahtar kayıtları](#tek-seferlik-anahtar-kayıtları) bölümündeki adımları izleyin.
+5. Yeniden başlatmadan sonra canlı sistem root olarak oturum açar. `mokutil --sb-state` ile Secure Boot durumunu, ardından
+   `tilos-gpu --list` ile ekran kartlarını kontrol edin.
+6. Kurulum için `kur` komutunu yalnızca verilerinizi yedekledikten sonra çalıştırın. Windows'un yanına kurulum test
+   edilmedi.
 
 ## Önyükleme zinciri
 
@@ -77,7 +102,9 @@ dosyaların üzerine yazmaz.
 
 ## Sanal makinede test
 
-Gerçek donanımdan önce sanal makinede deneyin:
+Gerçek donanımdan önce sanal makinede deneyin. QEMU (Linux) ve Hyper-V (Windows) için ayrı yönergeler var.
+
+### QEMU
 
 ```sh
 scripts/test-vm.sh out/<iso-dosyası>.iso            # yalnızca Microsoft anahtarları: shim reddetmeli
@@ -87,20 +114,34 @@ scripts/test-vm.sh --mok out/<iso-dosyası>.iso      # ISO sertifikası MokList'
 Betik diske dokunmaz: `build/vm/` altında OVMF değişken dosyası ve 40 GB'lık bir qcow2 disk üretir. KVM yoksa TCG ile
 çalışır ve yavaştır. `--headless --monitor SOKET` ile ekran görüntüsü alınabilir.
 
-Canlı sistemde kontrol: `mokutil --sb-state` (SecureBoot enabled olmalı) ve `bootctl status`.
+### Hyper-V (Windows)
+
+Gereksinim: Windows Pro veya Enterprise ve etkin Hyper-V.
+
+- Generation 2 bir sanal makine oluşturun.
+- Secure Boot'u açın ve şablonu **"Microsoft UEFI Certificate Authority"** yapın. Varsayılan "Microsoft Windows" şablonu
+  shim'i reddeder.
+- Bellek 4 GB. ISO'yu DVD sürücüsüne, boş bir sanal sabit diski de diske bağlayın. Ağ: "Default Switch".
+- Hyper-V'de disk `/dev/sda` olarak görünür (QEMU'da virtio disk `/dev/vda`). Kurulum testinde kullanılan
+  `tests/install/test-only-install.json` içindeki `device` alanı bu yüzden `/dev/sda` olarak düzenlenmelidir.
+
+Canlı sistemde kontrol (her iki ortamda): `mokutil --sb-state` (SecureBoot enabled olmalı) ve `bootctl status`.
 
 ## Kurulum (canlı ISO)
 
-Canlı ortamda oturum açıldığında `kur` komutu çalıştırılır:
+Canlı ortamda oturum root olarak açılır; `sudo` gerekmez:
 
 ```sh
-sudo kur
+kur
 ```
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
 Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
 (`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-shell`. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
+
+archinstall menüsünde diski elle bölümlendiriyorsanız FAT32 `/boot` bölümünde hem `boot` hem `esp` bayrağı olmalıdır;
+yoksa archinstall "Could not detect ESP" hatasıyla başarısız olur.
 
 Kurulum sonunda `tilos-post-install` hedef sistemde (genfstab'dan önce) çalışır:
 
@@ -136,13 +177,20 @@ Komut bir parola ister ve yeniden başlatmada MokManager'da onay gerektirir. Mak
 
 - Intel: `mesa vulkan-intel intel-media-driver`. AMD: `mesa vulkan-radeon`.
 - NVIDIA, PCI cihaz kimliğine göre: Turing ve sonrası (`>= 0x1e00`) `nvidia-open-dkms` (resmî depo);
-  Maxwell/Pascal/Volta (`0x1340`–`0x1dff`) AUR `nvidia-580xx-dkms` ya da `nouveau`; Kepler (72 kimlik ve `0x137D`) AUR
-  `nvidia-470xx-dkms` ya da `nouveau`; diğer ve bilinmeyenler `nouveau`.
+  Maxwell/Pascal/Volta (`0x1340`–`0x1dff`) AUR paket tabanı `nvidia-580xx-utils` ya da `nouveau`; Kepler (72 kimlik ve
+  `0x137D`) AUR paket tabanı `nvidia-470xx-utils` ya da `nouveau`; diğer ve bilinmeyenler `nouveau`. Varsayılan `nouveau`'dur.
 - Hibrit (iGPU + NVIDIA): `nvidia-prime` eklenir.
 
+AUR paket tabanları `-utils` ve `-dkms` paketlerini birlikte üretir; ikisi tek bir pacman işleminde kurulur:
+`nvidia-580xx-utils` tabanı `nvidia-580xx-utils` ve `nvidia-580xx-dkms`, `nvidia-470xx-utils` tabanı
+`nvidia-470xx-utils` ve `nvidia-470xx-dkms` kurar. DKMS modülü derlenmeden önce kernel başlıkları kurulur.
+
 Kullanım: `tilos-gpu --list` (yalnızca algıla), `tilos-gpu --dry-run` (ne kurulacağını göster), `tilos-gpu` (kur).
-AUR paketleri kullanıcılar tarafından gönderilir: her biri gösterilir ve açık onay ister; derleme normal kullanıcıyla
-yapılır, root ile yapılmaz. Yeni sürücü kurulmadan mevcut sürücü kaldırılmaz.
+AUR paketleri kullanıcılar tarafından gönderilir: PKGBUILD ve `.install` dosyası gösterilir ve tek bir açık onay istenir;
+derleme normal kullanıcıyla yapılır, root ile yapılmaz. Yeni sürücü kurulmadan mevcut sürücü kaldırılmaz.
+
+Test derleme makinesinde `nvidia-580xx-dkms` 580.196.11 sürümü, `7.3.9-arch1-1` çekirdeği için chroot içinde derlendi ve
+kuruldu. Gerçek donanımda denenmedi.
 
 ### tilos-shell
 
@@ -164,6 +212,9 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 - Yalnızca **systemd-boot** desteklenir. Kurulum menüsünde başka bir önyükleyici seçilebilir, ama o durumda Secure Boot
   çalışmaz ve kurulum uyarır.
+- MokManager'da kurulu sistemin ESP'sinin birim etiketi yoktur; bu yüzden cihaz uzun bir yol olarak görünür (ör.
+  "PciRoot(...)/..."). Bu girişi seçin, ardından `EFI/ENROLL-KEY.cer` dosyasını seçin.
+- Makinenin anahtarı kurulum sırasında üretilir; sertifika adı kurulumda seçilen makine adını (hostname) içerir.
 - NVIDIA sürücüleri (DKMS ve AUR) TILOS anahtarıyla imzalanmaz. Arch çekirdeğinde `CONFIG_MODULE_SIG_FORCE`
   kapalıdır ve `CONFIG_LOCK_DOWN_IN_EFI_SECURE_BOOT` yoktur; Secure Boot açılınca otomatik kilitleme (lockdown)
   etkinleşmez. Bu nedenle imzasız NVIDIA modülünün yüklenmesi beklenir. Gerçek donanımda denenmedi.
