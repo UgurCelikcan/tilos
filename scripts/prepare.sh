@@ -70,7 +70,7 @@ cp -a -- "${root}/overlay/." "$profile/"
 
 say "TILOS paketleri derleniyor"
 install -d -- "$repo" "$pkgs"
-tilos_pkgs=(tilos-secureboot tilos-gpu tilos-shell)
+tilos_pkgs=(tilos-secureboot tilos-gpu tilos-cpu tilos-shell)
 for name in "${tilos_pkgs[@]}"; do
     src="${root}/packages/${name}"
     [[ -f "${src}/PKGBUILD" ]] || die "PKGBUILD yok: $src"
