@@ -20,6 +20,7 @@ sdboot_signed="${keydir}/systemd-bootx64.efi.signed"
 label=TILOS
 loader_tilos='\EFI\tilos\shimx64.efi'
 loader_systemd='\EFI\systemd\systemd-bootx64.efi'
+loader_fallback='\EFI\systemd\systemd-boot-fallbackx64.efi'
 
 # Çıkış kodları: 0 başarı, 1 hata, 3 systemd-boot kurulu değil (yalnızca bilgi; kurulum bunu uyarıya çevirir).
 EXIT_NO_SDBOOT=3
@@ -62,6 +63,19 @@ fi
 umask 077
 install -d -m 0700 -- "$keydir"
 
+# Makine adı kurulan sistemden okunur. Kurulum chroot içinde çalışır; ${HOSTNAME} ise canlı sistemin adıdır.
+target_host() {
+    local h=""
+    if [[ -r /etc/hostname ]]; then
+        h="$(head -n1 /etc/hostname)"
+        h="${h#"${h%%[![:space:]]*}"}"
+        h="${h%"${h##*[![:space:]]}"}"
+    fi
+    [[ -n "$h" ]] || h="$(uname -n 2>/dev/null || true)"
+    [[ -n "$h" ]] || h="host"
+    printf '%s' "$h"
+}
+
 # Anahtar üretimi atomiktir. Üç dosya geçici bir dizinde üretilir, sonra taşınır; MOK.key
 # en son taşınır, çünkü anahtarın varlığı "tamam" işaretidir. Yarım kalan bir çalışma
 # bir sonrakini engellemez: MOK.key yoksa üretim baştan yapılır, eski geçici dizinler silinir.
@@ -79,7 +93,7 @@ extendedKeyUsage = codeSigning
 subjectKeyIdentifier = hash
 CNF
     openssl req -new -newkey rsa:2048 -nodes -keyout "$gen_tmp/MOK.key" -out "$gen_tmp/req.csr" \
-        -subj "/CN=TILOS MOK ${HOSTNAME:-host}-$(openssl rand -hex 4)" >/dev/null 2>&1
+        -subj "/CN=TILOS MOK $(target_host)-$(openssl rand -hex 4)" >/dev/null 2>&1
     openssl x509 -req -in "$gen_tmp/req.csr" -signkey "$gen_tmp/MOK.key" -sha256 -days 3650 \
         -set_serial "0x$(openssl rand -hex 8)" -extfile "$gen_tmp/ext.cnf" -extensions v3_mok \
         -out "$gen_tmp/MOK.crt"
@@ -202,7 +216,7 @@ entries_for() {  # LISTING YOL
 }
 
 sync_nvram() {
-    local src pkname partn dev listing existing o num
+    local src pkname partn dev listing existing o num lp
     local -a ords=() new=()
 
     command -v efibootmgr >/dev/null || { warn "efibootmgr yok; NVRAM atlandı"; return 1; }
@@ -222,11 +236,14 @@ sync_nvram() {
         [[ -n "$existing" ]] || return 1
     fi
 
-    # Bu ESP'nin imzasız systemd-boot girişi firmware tarafından reddedilir; önce kaldır.
-    while read -r num; do
-        [[ -n "$num" ]] || continue
-        efibootmgr -b "$num" -B >/dev/null || return 1
-    done < <(entries_for "$listing" "$loader_systemd")
+    # Bu ESP'nin imzasız systemd-boot girişleri (ana yol ve fallback yolu) firmware tarafından
+    # reddedilir; önce kaldır.
+    for lp in "$loader_systemd" "$loader_fallback"; do
+        while read -r num; do
+            [[ -n "$num" ]] || continue
+            efibootmgr -b "$num" -B >/dev/null || return 1
+        done < <(entries_for "$listing" "$lp")
+    done
 
     # BootOrder silmelerden sonra yeniden okunur: TILOS başa, diğerleri sırasıyla arkada.
     listing="$(efibootmgr -v)" || return 1
