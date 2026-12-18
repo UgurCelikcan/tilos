@@ -75,6 +75,7 @@ Gereksinimler (Arch tabanlı, normal kullanıcı, `sudo` parolasız):
 - `pacman-contrib` değil; `pacman-conf` ve `repo-add` (`pacman` ile gelir)
 - `util-linux` (`findmnt`, `sfdisk`), `wget`
 - Sanal makine testi için: `qemu-base`, `edk2-ovmf`, `virt-firmware`
+- İnternet: `aur.archlinux.org` (yay-bin deposu) ve `github.com` (yay sürüm dosyası) erişilebilir olmalı
 
 Komut:
 
@@ -88,7 +89,8 @@ yerel `[tilos]` deposunu kurar), `mkarchiso`'yu çağırır ve ISO'yu `out/` alt
 `scripts/verify-iso.sh` ile doğrular. `mkarchiso` root gerektirdiği için `sudo` ile çalışır; imzalama değişkenleri
 `sudo env` ile geçirilir.
 
-Sabit dış kaynaklar `upstream.lock` içindedir: archiso deposu ve commit'i. Debian shim paketlerinin URL'leri ve
+Sabit dış kaynaklar `upstream.lock` içindedir: archiso deposu ve commit'i, yay-bin AUR deposu, commit'i ve sürümü
+(`YAY_VERSION`). Sürüm değişirse `upstream.lock` güncellenir ve ISO yeniden derlenir. Debian shim paketlerinin URL'leri ve
 SHA256'ları `packages/tilos-secureboot/PKGBUILD` içindedir.
 
 ## Anahtarlar
@@ -137,7 +139,7 @@ kur
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
 Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
-(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-shell`. Disk,
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
 
 archinstall menüsünde diski elle bölümlendiriyorsanız FAT32 `/boot` bölümünde hem `boot` hem `esp` bayrağı olmalıdır;
@@ -215,6 +217,28 @@ onay istenir).
 
 Mikrokod kurulduğunda initramfs/UKI, mkinitcpio'nun pacman kancasıyla yeniden üretilir (`usr/lib/firmware/*` izlenir).
 TILOS'un Secure Boot kancası yeni UKI'yi otomatik imzalar. Mikrokodun etkin olması için yeniden başlatın.
+
+### AUR (yay)
+
+yay, AUR yardımcısıdır ve TILOS'ta önceden kuruludur (EndeavourOS'taki gibi). Paket `yay-bin` olarak yerel `[tilos]`
+deposundan gelir; sürümü `upstream.lock` içinde sabittir (`YAY_VERSION`). Derleme sırasında AUR deposu bu sabit commit'e
+çekilir; kaynak adresleri ve sha256 değerleri makepkg tarafından doğrulanır. `base-devel` ve `git` de kuruludur; AUR
+paketlerinin derlenmesi için gerekir.
+
+Kullanım (normal kullanıcı olarak; yay'ı `sudo` ile çalıştırmayın):
+
+```sh
+yay -S paket     # AUR veya resmî depodaki bir paketi kurar
+yay -Syu         # resmî depoları ve AUR paketlerini günceller; yay'ın kendisi de AUR'dan güncellenir
+```
+
+Uyarı: AUR paketlerini kullanıcılar yazar; Arch ekibi ve TILOS bunları incelemez. Kurmadan önce yay'ın gösterdiği
+PKGBUILD'i ve değişiklik farkını (diff) okuyun. Beklenmeyen bir indirme, şüpheli bir komut ya da tanımadığınız bir kaynak
+görürseniz kurmayın; kurulum adımı root yetkisiyle yapıldığı için kötü amaçlı bir paket sistemi ele geçirebilir.
+
+AUR'dan gelen çekirdek modülleri (DKMS) TILOS anahtarıyla imzalanmaz. Arch çekirdeği modül imzasını zorunlu tutmadığı için
+bu modüller yüklenir; ayrıntı için [Bilinen sınırlar](#bilinen-sınırlar) bölümündeki NVIDIA maddesine bakın. NVIDIA
+sürücüleri için `tilos-gpu` kendi AUR akışını kullanır; bunları yay ile elle kurmanız gerekmez.
 
 ### tilos-shell
 
