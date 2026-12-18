@@ -16,7 +16,7 @@
 # /boot (ESP) anlık görüntüye girmez. Paketler yalnızca resmî depodan gelir (AUR yoktur).
 # Test ortam değişkenleri: TILOS_BTRFS_FSTYPE, TILOS_BTRFS_ROOT_SUBVOL, TILOS_BTRFS_MOUNTS_FILE, TILOS_BTRFS_SESSIONS_DIR,
 #   TILOS_BTRFS_SNAPPER_DIR, TILOS_BTRFS_SNAP_DIR, TILOS_BTRFS_STATE_DIR, TILOS_BTRFS_FSTAB, TILOS_BTRFS_EUID,
-#   TILOS_BTRFS_UNAME, TILOS_BTRFS_MODULES_DIR, TILOS_INSTALLED_CMD.
+#   TILOS_BTRFS_UNAME, TILOS_BTRFS_MODULES_DIR, TILOS_BTRFS_BOOT_DIR, TILOS_INSTALLED_CMD.
 #   TILOS_BTRFS_MOUNTS_FILE verilirse gerçek btrfs, systemctl ve bağlantı sorguları yapılmaz.
 set -euo pipefail
 
@@ -25,6 +25,8 @@ SNAP_DIR="${TILOS_BTRFS_SNAP_DIR:-/.snapshots}"
 FSTAB="${TILOS_BTRFS_FSTAB:-/etc/fstab}"
 STATE_DIR="${TILOS_BTRFS_STATE_DIR:-/var/lib/tilos-btrfs}"
 MODULES_DIR="${TILOS_BTRFS_MODULES_DIR:-/usr/lib/modules}"
+BOOT_DIR="${TILOS_BTRFS_BOOT_DIR:-/boot}"
+ILK_KURULUM=1
 EUID_EFF="${TILOS_BTRFS_EUID:-$EUID}"
 TEST_MODE=0
 if [[ -n "${TILOS_BTRFS_MOUNTS_FILE:-}" ]]; then
@@ -310,7 +312,8 @@ step_timers() {
 }
 
 step_snapshot() {
-    if [[ -e "$STATE_DIR/kuruldu" ]]; then
+    # Karar, işaret yazılmadan önce run_setup içinde verilir (ILK_KURULUM).
+    if (( ! ILK_KURULUM )); then
         say "  İlk anlık görüntü zaten alınmış; yenisi alınmadı."
         return 0
     fi
@@ -324,13 +327,16 @@ step_marker() {
 
 # Tam kurulum: paketler, düzen, ayarlar, zamanlayıcılar, ilk anlık görüntü.
 run_setup() {
+    # İşaret anlık görüntüden önce yazılır: o görüntüye dönülürse ilk kurulum yeniden çalışmaz.
+    ILK_KURULUM=1
+    [[ -e "$STATE_DIR/kuruldu" ]] && ILK_KURULUM=0
     step_packages
     step_snapper_root
     step_home
     step_tune
     step_timers
-    step_snapshot
     step_marker
+    step_snapshot
 }
 
 # archinstall sonrası: yalnızca paketler ve ilk açılış servisi.
@@ -484,16 +490,34 @@ cekirdek_flow() {
         return 0
     fi
     say "Çalışan çekirdek ($kver) kök sistemde yok: büyük olasılıkla bir anlık görüntüye dönüldü ve ESP'deki UKI daha yeni bir çekirdekle kaldı."
-    say "UKI, kök sistemdeki çekirdekten yeniden üretilecek (mkinitcpio -P); 99-tilos-sign kancası imzalar."
+    say "Kök sistemdeki çekirdekler /boot'a kopyalanacak, UKI yeniden üretilecek (mkinitcpio -P; 99-tilos-sign imzalar)"
+    say "ve ESP imzaları tilos-sb-sync ile yenilenecek."
+    # mkinitcpio önayarı /boot/vmlinuz-<pkgbase> dosyasını kullanır; bu dosya ESP'de olduğu için anlık
+    # görüntüye girmez ve hâlâ yeni çekirdektir. Önce kök sistemin kendi çekirdeği oraya kopyalanır
+    # (pacman'ın 90-mkinitcpio-install kancasının yaptığı gibi).
+    local d pkgbase kopya=0
+    for d in "$MODULES_DIR"/*/; do
+        d="${d%/}"
+        [[ -f "$d/pkgbase" && -f "$d/vmlinuz" ]] || continue
+        pkgbase="$(<"$d/pkgbase")"
+        [[ "$pkgbase" =~ ^[A-Za-z0-9._+-]+$ ]] || continue
+        doit install -Dm644 "$d/vmlinuz" "$BOOT_DIR/vmlinuz-$pkgbase"
+        kopya=1
+    done
     if (( dry )); then
         doit mkinitcpio -P
+        doit tilos-sb-sync --if-configured
         say ""
         say "Deneme (--dry-run): hiçbir şey değiştirilmedi."
         return 0
     fi
+    (( kopya )) || die "kök sistemde çekirdek bulunamadı ($MODULES_DIR/*/vmlinuz); UKI yeniden üretilmedi."
     (( EUID_EFF == 0 )) || die "çekirdek denetimi root olarak çalışmalı"
     command -v mkinitcpio >/dev/null 2>&1 || die "mkinitcpio yok; UKI yeniden üretilemedi."
     mkinitcpio -P
+    if command -v tilos-sb-sync >/dev/null 2>&1; then
+        tilos-sb-sync --if-configured
+    fi
     say "Tamam. Çekirdek ve UKI eşitlendi. Yeniden başlatın."
 }
 

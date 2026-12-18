@@ -25,6 +25,7 @@ CONF="$work/snapper-yok"
 ROOTV=""
 
 mkdir -p "$work/sessions-yok" "$work/sessions-gui" "$work/modules/6.1.0-test"
+printf "linux\n" > "$work/modules/6.1.0-test/pkgbase"; : > "$work/modules/6.1.0-test/vmlinuz"; mkdir -p "$work/boot"
 : > "$work/sessions-yok/.gitkeep"
 : > "$work/sessions-gui/tilos.desktop"
 : > "$work/modules/6.1.0-test/.keep"
@@ -59,6 +60,7 @@ run() {
         TILOS_BTRFS_STATE_DIR="$work/state" \
         TILOS_BTRFS_SESSIONS_DIR="$SESS" \
         TILOS_BTRFS_MODULES_DIR="$work/modules" \
+        TILOS_BTRFS_BOOT_DIR="$work/boot" \
         TILOS_BTRFS_UNAME="$UNAME" \
         TILOS_BTRFS_EUID="$EUIDV" \
         TILOS_INSTALLED_CMD="$fake" \
@@ -231,6 +233,8 @@ UNAME="9.9.9-yok"
 run --dry-run --cekirdek-denetle
 want_rc 0
 want_text "mkinitcpio -P"
+want_text "install -Dm644"
+want_text "tilos-sb-sync --if-configured"
 UNAME="6.1.0-test"
 end
 
