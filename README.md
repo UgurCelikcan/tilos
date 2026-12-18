@@ -30,7 +30,7 @@ Son kullanıcı için kısa yol:
 4. İlk açılışta "Security Violation" görünür: Enter'a basın, ardından birkaç saniye içinde bir tuşa basarak MokManager'ı
    açın. [Tek seferlik anahtar kayıtları](#tek-seferlik-anahtar-kayıtları) bölümündeki adımları izleyin.
 5. Yeniden başlatmadan sonra canlı sistem root olarak oturum açar. `mokutil --sb-state` ile Secure Boot durumunu, ardından
-   `tilos-gpu --list` ile ekran kartlarını kontrol edin.
+   `tilos-gpu --list` ile ekran kartlarını, `tilos-cpu --list` ile işlemciyi kontrol edin.
 6. Kurulum için `kur` komutunu yalnızca verilerinizi yedekledikten sonra çalıştırın. Windows'un yanına kurulum test
    edilmedi.
 
@@ -137,7 +137,7 @@ kur
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
 Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
-(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-shell`. Disk,
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-shell`. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
 
 archinstall menüsünde diski elle bölümlendiriyorsanız FAT32 `/boot` bölümünde hem `boot` hem `esp` bayrağı olmalıdır;
@@ -192,6 +192,30 @@ derleme normal kullanıcıyla yapılır, root ile yapılmaz. Yeni sürücü kuru
 Test derleme makinesinde `nvidia-580xx-dkms` 580.196.11 sürümü, `7.3.9-arch1-1` çekirdeği için chroot içinde derlendi ve
 kuruldu. Gerçek donanımda denenmedi.
 
+### tilos-cpu
+
+`tilos-cpu` işlemciyi `/proc/cpuinfo` üzerinden algılar, mikrokod ve güç yönetimi paketlerini önerir:
+
+- Intel (fiziksel makine): `intel-ucode` (mikrokod: işlemci hatalarına ve güvenlik düzeltmelerine yönelik yamalar) ve
+  `thermald` (aşırı ısınmayı ve gereksiz kısılmayı azaltır; `thermald.service` etkinleştirilir).
+- AMD (fiziksel makine): `amd-ucode`. amd-pstate sürücüsü çekirdekte yerleşiktir; ek paket gerekmez.
+- Dizüstü (fiziksel makine ve pil): `power-profiles-daemon` (denge, güç tasarrufu ve performans profilleri;
+  `power-profiles-daemon.service` etkinleştirilir). `tlp` ya da `auto-cpufreq` zaten kuruluysa önerilmez, çünkü iki güç
+  yöneticisi çakışır.
+- Fiziksel makine: `lm_sensors` (`sensors` komutuyla sıcaklık ve fan okumaları; hizmet yoktur).
+- Sanal makine (cpuinfo içinde `hypervisor` bayrağı): mikrokod, thermald ve güç profili önerilmez; mikrokodu ana makine
+  uygular. Sanal makinedeki sanal pil dizüstü sayılmaz.
+
+Paketler yalnızca resmî depodan gelir (AUR yoktur). Kurulacak paketler tek bir `pacman -S --needed` işleminde kurulur;
+zaten kurulu olanlar atlanır ve yalnızca bu listedeki paketlerin servisleri etkinleştirilir. Hiçbir paket kaldırılmaz.
+Kök olarak ya da `sudo` ile çalışır.
+
+Kullanım: `tilos-cpu --list` (yalnızca algıla), `tilos-cpu --dry-run` (komutu göster), `tilos-cpu` (kur; kurulumdan önce
+onay istenir).
+
+Mikrokod kurulduğunda initramfs/UKI, mkinitcpio'nun pacman kancasıyla yeniden üretilir (`usr/lib/firmware/*` izlenir).
+TILOS'un Secure Boot kancası yeni UKI'yi otomatik imzalar. Mikrokodun etkin olması için yeniden başlatın.
+
 ### tilos-shell
 
 zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fastfetch, JetBrains Mono Nerd Font,
@@ -207,6 +231,8 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
   özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[tilos]` deposunun ISO içinde bulunduğunu denetler.
 - `tests/gpu/run-tests.sh`: `tilos-gpu` için sahte `lspci` çıktılarıyla öneri denetimi (kartlar: Intel, AMD, NVIDIA
   Turing/Maxwell/Kepler/Fermi, hibrit ve bilinmeyen).
+- `tests/cpu/run-tests.sh`: `tilos-cpu` için sahte `cpuinfo` ve pil dizinleriyle öneri denetimi (Intel ve AMD dizüstü,
+  Intel masaüstü, Intel sanal makine, tlp'li dizüstü, zaten kurulu mikrokod, bilinmeyen üretici, `--dry-run` ve onaysız iptal).
 
 ## Bilinen sınırlar
 
