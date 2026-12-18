@@ -21,6 +21,11 @@ archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
 - Test edilmedi: gerçek donanım; NVIDIA tescilli sürücüsünün yüklenmesi; Windows yanında çift önyükleme; etkileşimli
   `kur` menüsünün kendisi (test aynı önayarı kullandı).
 
+Ekran görüntüleri Hyper-V test sanal makinesinde (Generation 2, Secure Boot açık) alındı. Gerçek donanımda ekranlar aynı görünür, ancak renkler ve çözünürlük farklı olabilir.
+
+![TILOS canlı sistemi: açılış banner'ı, fastfetch, renk paleti ve "Kurulum için: kur" satırı](assets/screenshots/canli-sistem.png)
+*Canlı sistem: Secure Boot açıkken Hyper-V sanal makinesinde çalışıyor.*
+
 ## Hızlı başlangıç (USB)
 
 Son kullanıcı için kısa yol:
@@ -59,12 +64,30 @@ anahtar ayrıca kaydedilir.
 
 Anahtar kaydı iki kez yapılır: bir kez canlı ISO için, bir kez kurulu sistem için.
 
+![Anahtar kaydedilmeden shim açılışı reddediyor: "Verification failed: (0x1A) Security Violation"](assets/screenshots/secure-boot-reddi.png)
+*Anahtar kaydedilmeden ilk açılış: shim "Security Violation" hatasıyla reddediyor.*
+
 MokManager (shim'in mavi/gri ekranı) açıldığında:
 
 1. **Enroll key from disk** seçin (`Enroll MOK` değil).
+
+   ![MokManager menüsü: Continue boot, Enroll key from disk, Enroll hash from disk](assets/screenshots/mokmanager-menu.png)
+   *MokManager menüsü: "Enroll key from disk" seçilir.*
+
 2. `EFI/ENROLL-KEY.cer` dosyasına gidin ve seçin. Canlı ISO için bu ISO'nun anahtarıdır; kurulu sistemde ise o makinenin
-   kendi anahtarıdır.
+   kendi anahtarıdır. Kaydetmeden önce adın **TILOS ISO Secure Boot MOK** olduğunu kontrol edin; kurulu sistemde ad **TILOS MOK** ile başlar.
+
+   ![Dosya seçici: EFI/ dizininde BOOT/ ve ENROLL-KEY.cer](assets/screenshots/mokmanager-dosya.png)
+   *EFI/ dizininde BOOT/ ve ENROLL-KEY.cer dosyaları.*
+
+   ![Anahtar ayrıntıları: CN=TILOS ISO Secure Boot MOK ve parmak izi](assets/screenshots/mokmanager-anahtar.png)
+   *Anahtar ayrıntıları: CN=TILOS ISO Secure Boot MOK ve parmak izi.*
+
 3. **Enroll the key(s)?** sorusuna **Yes** deyin.
+
+   ![Anahtar kaydı onayı: Enroll the key(s)? No / Yes](assets/screenshots/mokmanager-onay.png)
+   *Enroll the key(s)? sorusunda Yes seçilir.*
+
 4. **Reboot** ile yeniden başlatın.
 
 ## Derleme
@@ -154,6 +177,12 @@ Kurulum sonunda `tilos-post-install` hedef sistemde (genfstab'dan önce) çalı�
 - zsh'i kurar; kullanıcılara tek satırlık `~/.zshrc` yazar,
 - konsol fontunu ayarlar, `/etc/issue` ve konsol paletini kurar.
 
+![archinstall sonu: UKI oluşturuldu, 99-tilos-sign çalıştı, "Installation completed without any errors"](assets/screenshots/kurulum-tamam.png)
+*archinstall sonu: UKI oluşturuldu, `99-tilos-sign` kancası çalıştı, kurulum hatasız tamamlandı.*
+
+![Kurulu sistem diskten Secure Boot açıkken açıldı: "tilos login:"](assets/screenshots/kurulu-giris.png)
+*Makinenin anahtarı kaydedildikten sonra kurulu sistem diskten, Secure Boot açıkken açıldı.*
+
 Önyükleyici systemd-boot değilse kurulum başarısız olmaz; Secure Boot çalışmayacağı uyarısı verilir.
 
 ## Kurulu sistemde
@@ -166,6 +195,9 @@ Kurulum sonunda `tilos-post-install` hedef sistemde (genfstab'dan önce) çalı�
 - Pacman kancası `zz-tilos-sb.hook`, mkinitcpio'nun `90-mkinitcpio-install.hook`'undan sonra çalışır. Kurulum ve
   güncelleme sonrası `tilos-sb-sync --if-configured` çalıştırır.
 - `95-tilos-sign.install`: kernel-install ile çekirdek kopyalanınca imzalar.
+
+![sbverify çıktısı: UKI, vmlinuz-linux ve grubx64.efi makinenin anahtarıyla imzalı](assets/screenshots/imza-dogrulama.png)
+*Önyükleme dosyaları (UKI, vmlinuz-linux, grubx64.efi) makinenin kendi anahtarıyla imzalı.*
 
 Kurulu sistemde canlı ISO anahtarını kaldırmak için (isteğe bağlı) `iso-MOK.cer` dosyasıyla:
 
@@ -300,6 +332,11 @@ TILOS is an unofficial project. It is not affiliated with Arch Linux or the Arch
   - The UKI, vmlinuz and systemd-boot were signed with the machine's key. When the `linux` package was reinstalled, the new UKI was signed automatically and booted.
 - Not tested: real hardware; installing the proprietary NVIDIA driver; dual boot alongside Windows; the interactive `kur` menu itself (the test used the same preset).
 
+Screenshots were taken in a Hyper-V test VM (Generation 2, Secure Boot on). On real hardware the screens look the same, but colours and resolution may differ.
+
+![TILOS live system: boot banner, fastfetch, colour palette and the "Kurulum için: kur" line](assets/screenshots/canli-sistem.png)
+*Live system: running in a Hyper-V virtual machine with Secure Boot on.*
+
 ## Quick start (USB)
 
 Short path for end users:
@@ -332,11 +369,29 @@ On the installed system the chain is under `ESP/EFI/tilos/`. Each machine genera
 
 Key enrolment is done twice: once for the live ISO and once for the installed system.
 
+![Without the key enrolled, shim rejects the image: "Verification failed: (0x1A) Security Violation"](assets/screenshots/secure-boot-reddi.png)
+*First boot without the key enrolled: shim rejects the image with "Security Violation".*
+
 When MokManager (the blue or grey shim screen) opens:
 
 1. Select **Enroll key from disk** (not `Enroll MOK`).
-2. Go to and select `EFI/ENROLL-KEY.cer`. On the live ISO this is the ISO's key; on the installed system it is that machine's own key.
+
+   ![MokManager menu: Continue boot, Enroll key from disk, Enroll hash from disk](assets/screenshots/mokmanager-menu.png)
+   *MokManager menu: select "Enroll key from disk".*
+
+2. Go to and select `EFI/ENROLL-KEY.cer`. On the live ISO this is the ISO's key; on the installed system it is that machine's own key. Before enrolling, check that the name is **TILOS ISO Secure Boot MOK**; on the installed system the name starts with **TILOS MOK**.
+
+   ![File picker in EFI/: BOOT/ and ENROLL-KEY.cer](assets/screenshots/mokmanager-dosya.png)
+   *File picker in EFI/: BOOT/ and ENROLL-KEY.cer.*
+
+   ![Key details: CN=TILOS ISO Secure Boot MOK and fingerprint](assets/screenshots/mokmanager-anahtar.png)
+   *Key details: CN=TILOS ISO Secure Boot MOK and its fingerprint.*
+
 3. Answer **Yes** to the **Enroll the key(s)?** question.
+
+   ![Key enrolment confirmation: Enroll the key(s)? No / Yes](assets/screenshots/mokmanager-onay.png)
+   *Enroll the key(s)? prompt: choose Yes.*
+
 4. Restart with **Reboot**.
 
 ## Build
@@ -413,6 +468,12 @@ At the end of the installation, `tilos-post-install` runs on the target system (
 - It installs zsh and writes a one-line `~/.zshrc` for each user.
 - It sets the console font and installs `/etc/issue` and the console palette.
 
+![End of archinstall: UKI built, 99-tilos-sign hook ran, "Installation completed without any errors"](assets/screenshots/kurulum-tamam.png)
+*End of archinstall: the UKI was built, the `99-tilos-sign` hook ran, and the installation completed without errors.*
+
+![Installed system booted from disk with Secure Boot: "tilos login:"](assets/screenshots/kurulu-giris.png)
+*After the machine's key was enrolled, the installed system booted from disk with Secure Boot on.*
+
 If the bootloader is not systemd-boot, the installation does not fail; a warning is shown that Secure Boot will not work.
 
 ## On the installed system
@@ -421,6 +482,9 @@ If the bootloader is not systemd-boot, the installation does not fail; a warning
 - `/usr/lib/initcpio/post/99-tilos-sign`: when mkinitcpio produces a kernel or UKI, this hook signs it. The signature is written atomically. If there is no key, it does nothing.
 - The pacman hook `zz-tilos-sb.hook` runs after mkinitcpio's `90-mkinitcpio-install.hook`. After installation and updates it runs `tilos-sb-sync --if-configured`.
 - `95-tilos-sign.install`: signs the kernel when kernel-install copies it.
+
+![sbverify output: UKI, vmlinuz-linux and grubx64.efi signed with the machine's key](assets/screenshots/imza-dogrulama.png)
+*The boot files (UKI, vmlinuz-linux, grubx64.efi) are signed with the machine's own key.*
 
 To remove the live ISO key from the installed system (optional), using the `iso-MOK.cer` file:
 
