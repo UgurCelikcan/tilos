@@ -46,6 +46,32 @@ remove_build_tree() {
     fi
 }
 
+# yay-bin: AUR deposunu sabit commit'te alır, PKGBUILD sürümünü ve kaynaklarını günlüğe yazar,
+# normal kullanıcıyla derler (makepkg checksum'ları doğrular) ve yalnızca ana paket dosyasını kopyalar.
+# -debug paketi dahil edilmez: dosya adı YAY_VERSION'dan türetilen tam adla seçilir.
+build_yay() {
+    local dir="${pkgs}/yay-bin" head pkgver pkgrel
+    local -r yay_pkg="yay-bin-${YAY_VERSION}-x86_64.pkg.tar.zst"
+    rm -rf -- "${dir:?}"
+    say "yay-bin alınıyor (${YAY_AUR_COMMIT:0:12})"
+    git clone --quiet -- "$YAY_AUR_URL" "$dir"
+    git -C "$dir" checkout --quiet --detach "$YAY_AUR_COMMIT"
+    head="$(git -C "$dir" rev-parse HEAD)"
+    [[ "$head" == "$YAY_AUR_COMMIT" ]] || die "yay-bin commit sabit değil: beklenen ${YAY_AUR_COMMIT}, alınan ${head}"
+
+    say "yay-bin PKGBUILD kaynakları:"
+    grep -E '^(source|sha256sums)' "${dir}/PKGBUILD" | sed 's/^/  /'
+    pkgver="$(sed -n 's/^pkgver=//p' "${dir}/PKGBUILD")"
+    pkgrel="$(sed -n 's/^pkgrel=//p' "${dir}/PKGBUILD")"
+    [[ "${pkgver}-${pkgrel}" == "$YAY_VERSION" ]] \
+        || die "yay-bin PKGBUILD sürümü ${pkgver}-${pkgrel}, beklenen ${YAY_VERSION}"
+
+    (cd -- "$dir" && makepkg -sf --cleanbuild --noconfirm)
+    [[ -f "${dir}/${yay_pkg}" ]] || die "yay-bin paketi bulunamadı: ${yay_pkg}"
+    cp -- "${dir}/${yay_pkg}" "$repo/"
+    say "yay-bin paketi eklendi: ${yay_pkg}"
+}
+
 mkdir -p -- "$build"
 say "eski derleme ağacı temizleniyor"
 remove_build_tree "$build"
@@ -83,6 +109,7 @@ for name in "${tilos_pkgs[@]}"; do
     (( ${#built[@]} == 1 )) || die "${name} paketi bulunamadı veya birden fazla"
     cp -- "${built[0]}" "$repo/"
 done
+build_yay
 rm -f -- "$repo"/tilos.db* "$repo"/tilos.files*
 shopt -s nullglob
 pkgfiles=("$repo"/*.pkg.tar.zst)
