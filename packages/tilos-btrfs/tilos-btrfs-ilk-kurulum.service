@@ -1,0 +1,12 @@
+[Unit]
+Description=TILOS btrfs anlik goruntu ilk kurulumu
+Wants=network-online.target
+After=local-fs.target network-online.target
+ConditionPathExists=!/var/lib/tilos-btrfs/kuruldu
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tilos-btrfs --yes
+
+[Install]
+WantedBy=multi-user.target

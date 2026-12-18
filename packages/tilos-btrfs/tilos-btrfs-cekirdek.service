@@ -1,0 +1,11 @@
+[Unit]
+Description=TILOS calisan cekirdek ile kok sistem uyumu denetimi
+After=local-fs.target
+ConditionPathIsDirectory=/boot/EFI
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tilos-btrfs --cekirdek-denetle
+
+[Install]
+WantedBy=multi-user.target

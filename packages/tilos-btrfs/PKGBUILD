@@ -1,0 +1,21 @@
+# TILOS btrfs yardımcısı: snapper/snap-pac ile anlık görüntü düzeni, geri alma ve çekirdek uyum denetimi (ayrıntı: tilos-btrfs --help).
+pkgname=tilos-btrfs
+pkgver=1.0
+pkgrel=1
+pkgdesc='TILOS btrfs anlik goruntu (snapper/snap-pac) kurulum, geri alma ve cekirdek uyum yardimcisi (Turkce cikti)'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('bash' 'btrfs-progs' 'util-linux')
+source=(
+    'tilos-btrfs'
+    'tilos-btrfs-ilk-kurulum.service'
+    'tilos-btrfs-cekirdek.service'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/tilos-btrfs" "${pkgdir}/usr/bin/tilos-btrfs"
+    install -Dm644 "${srcdir}/tilos-btrfs-ilk-kurulum.service" "${pkgdir}/usr/lib/systemd/system/tilos-btrfs-ilk-kurulum.service"
+    install -Dm644 "${srcdir}/tilos-btrfs-cekirdek.service" "${pkgdir}/usr/lib/systemd/system/tilos-btrfs-cekirdek.service"
+}

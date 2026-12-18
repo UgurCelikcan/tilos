@@ -1,0 +1,545 @@
+#!/usr/bin/env bash
+# tilos-btrfs: kök dosya sistemi btrfs ise anlık görüntü (snapshot) düzenini kurar: snapper, snap-pac, zamanlayıcılar, scrub.
+# Geri alma (--geri-al N) ve geri alma sonrası çekirdek uyum denetimi de burada (ayrıntı: tilos-btrfs --help).
+#
+# Kullanım:
+#   tilos-btrfs                     planı göster, sor, uygula (root)
+#   tilos-btrfs --list              yalnızca durumu göster (değişiklik yok)
+#   tilos-btrfs --dry-run           çalıştırılacak komutları göster (değişiklik yok)
+#   tilos-btrfs --yes               onay sormadan uygula (otomasyon)
+#   tilos-btrfs --install-packages  yalnızca paketleri kur, ilk açılış servisini etkinleştir (archinstall sonrası)
+#   tilos-btrfs --gui               btrfs-assistant'ı masaüstü algılanmasa da kur
+#   tilos-btrfs --geri-al N         kök alt birimini N numaralı anlık görüntüye döndür (onay ister; yeniden başlatma gerekir)
+#   tilos-btrfs --cekirdek-denetle  çalışan çekirdek kök sistemde yoksa UKI'yi yeniden üretir (önyükleme servisi)
+#
+# Düzen: kök alt birimi @, anlık görüntüler üst düzey @snapshots (/.snapshots buraya bağlanır).
+# /boot (ESP) anlık görüntüye girmez. Paketler yalnızca resmî depodan gelir (AUR yoktur).
+# Test ortam değişkenleri: TILOS_BTRFS_FSTYPE, TILOS_BTRFS_ROOT_SUBVOL, TILOS_BTRFS_MOUNTS_FILE, TILOS_BTRFS_SESSIONS_DIR,
+#   TILOS_BTRFS_SNAPPER_DIR, TILOS_BTRFS_SNAP_DIR, TILOS_BTRFS_STATE_DIR, TILOS_BTRFS_FSTAB, TILOS_BTRFS_EUID,
+#   TILOS_BTRFS_UNAME, TILOS_BTRFS_MODULES_DIR, TILOS_INSTALLED_CMD.
+#   TILOS_BTRFS_MOUNTS_FILE verilirse gerçek btrfs, systemctl ve bağlantı sorguları yapılmaz.
+set -euo pipefail
+
+CONF_DIR="${TILOS_BTRFS_SNAPPER_DIR:-/etc/snapper/configs}"
+SNAP_DIR="${TILOS_BTRFS_SNAP_DIR:-/.snapshots}"
+FSTAB="${TILOS_BTRFS_FSTAB:-/etc/fstab}"
+STATE_DIR="${TILOS_BTRFS_STATE_DIR:-/var/lib/tilos-btrfs}"
+MODULES_DIR="${TILOS_BTRFS_MODULES_DIR:-/usr/lib/modules}"
+EUID_EFF="${TILOS_BTRFS_EUID:-$EUID}"
+TEST_MODE=0
+if [[ -n "${TILOS_BTRFS_MOUNTS_FILE:-}" ]]; then
+    TEST_MODE=1
+fi
+
+mode="apply"
+dry=0
+yes=0
+gui=0
+restore_n=""
+MISSING=()
+WANT_GUI=0
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'UYARI: %s\n' "$*" >&2; }
+die() { printf 'HATA: %s\n' "$*" >&2; exit 1; }
+
+# Deneme modunda komutu yalnızca yazar; değilse çalıştırır.
+doit() {
+    local line
+    if (( dry )); then
+        line="$(printf '%q ' "$@")"
+        say "  \$ ${line% }"
+    else
+        "$@"
+    fi
+}
+
+# Paket kurulu mu? Test için TILOS_INSTALLED_CMD "PAKET" ile çağrılır; yoksa pacman -Q kullanılır.
+is_installed() {
+    if [[ -n "${TILOS_INSTALLED_CMD:-}" ]]; then
+        "$TILOS_INSTALLED_CMD" "$1" >/dev/null 2>&1
+    else
+        pacman -Q "$1" >/dev/null 2>&1
+    fi
+}
+
+confirm() {
+    local go=""
+    read -r -p "$1 [e/H]: " go || go=""
+    case "$go" in
+        e|E|y|Y|evet) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# ---- Algılama (salt okunur) ----
+
+# Kök dosya sistemi türü. Test için TILOS_BTRFS_FSTYPE.
+root_fstype() {
+    if [[ -n "${TILOS_BTRFS_FSTYPE:-}" ]]; then
+        printf '%s' "$TILOS_BTRFS_FSTYPE"
+        return 0
+    fi
+    stat -f -c %T / 2>/dev/null || printf 'bilinmiyor'
+}
+
+# HEDEF için "HEDEF FSTYPE KAYNAK SEÇENEKLER" satırı; bağlı değilse boş.
+mount_info() {
+    local t="$1"
+    if (( TEST_MODE )); then
+        awk -v t="$t" '$1 == t && !d { print; d = 1 }' "$TILOS_BTRFS_MOUNTS_FILE"
+    else
+        findmnt -rn -o TARGET,FSTYPE,SOURCE,OPTIONS | awk -v t="$t" '$1 == t && !d { print; d = 1 }'
+    fi
+}
+
+# HEDEF bağlamının N. alanı (2 FSTYPE, 3 KAYNAK, 4 SEÇENEKLER).
+mount_field() {
+    mount_info "$1" | awk -v n="$2" '{ print $n }'
+}
+
+# Seçenek dizesinden subvol= değeri, baştaki / olmadan (üst düzeyde boş).
+subvol_of() {
+    tr ',' '\n' <<<"$1" | awk -F= '$1 == "subvol" && !d { print $2; d = 1 }' | sed 's|^/||'
+}
+
+# Kök alt birimi adı. Test için TILOS_BTRFS_ROOT_SUBVOL (boş değer de geçerli).
+root_subvol() {
+    if [[ -n "${TILOS_BTRFS_ROOT_SUBVOL+x}" ]]; then
+        printf '%s' "$TILOS_BTRFS_ROOT_SUBVOL"
+    else
+        subvol_of "$(mount_field / 4)"
+    fi
+}
+
+# /.snapshots durumu: ayri (üst düzey @snapshots bağlı), ic-bos, ic-dolu (iç içe alt birim), yok.
+snap_state() {
+    local info
+    info="$(mount_info "$SNAP_DIR")"
+    if [[ -n "$info" ]] && [[ "$(subvol_of "$(awk '{ print $4 }' <<<"$info")")" == "@snapshots" ]]; then
+        printf 'ayri'
+    elif [[ -d "$SNAP_DIR" ]]; then
+        if [[ -n "$(ls -A "$SNAP_DIR" 2>/dev/null)" ]]; then
+            printf 'ic-dolu'
+        else
+            printf 'ic-bos'
+        fi
+    else
+        printf 'yok'
+    fi
+}
+
+# /home ayrı bir btrfs alt birimi mi?
+home_separate() {
+    local info fs sub
+    info="$(mount_info /home)"
+    [[ -n "$info" ]] || return 1
+    fs="$(awk '{ print $2 }' <<<"$info")"
+    sub="$(subvol_of "$(awk '{ print $4 }' <<<"$info")")"
+    [[ "$fs" == btrfs && -n "$sub" ]]
+}
+
+# Masaüstü oturumu var mı? Test için TILOS_BTRFS_SESSIONS_DIR tek dizin olarak kullanılır.
+has_gui() {
+    local d
+    if [[ -n "${TILOS_BTRFS_SESSIONS_DIR:-}" ]]; then
+        compgen -G "$TILOS_BTRFS_SESSIONS_DIR/*.desktop" >/dev/null 2>&1 && return 0
+        return 1
+    fi
+    for d in /usr/share/xsessions /usr/share/wayland-sessions; do
+        compgen -G "$d/*.desktop" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+svc_state() {
+    local s
+    if (( TEST_MODE )); then
+        printf 'test modu'
+        return 0
+    fi
+    s="$(systemctl is-enabled "$1" 2>/dev/null || true)"
+    printf '%s' "${s:-bilinmiyor}"
+}
+
+varyok() {
+    if [[ -f "$1" ]]; then printf 'var'; else printf 'yok'; fi
+}
+
+kurulu_mu() {
+    if is_installed "$1"; then printf 'kurulu'; else printf 'kurulu değil'; fi
+}
+
+# Kurulacak paketleri hesaplar: snapper, snap-pac; masaüstü varsa ya da --gui ise btrfs-assistant.
+compute_packages() {
+    local p
+    MISSING=()
+    for p in snapper snap-pac; do
+        is_installed "$p" || MISSING+=("$p")
+    done
+    if (( gui )) || has_gui; then
+        WANT_GUI=1
+        is_installed btrfs-assistant || MISSING+=(btrfs-assistant)
+    fi
+}
+
+# ---- Kurulum adımları (deneme modunda yalnızca yazar) ----
+
+step_packages() {
+    if (( ${#MISSING[@]} == 0 )); then
+        say "  Gerekli paketler zaten kurulu."
+        return 0
+    fi
+    doit pacman -S --needed --noconfirm "${MISSING[@]}"
+}
+
+fstab_has_snap() {
+    awk -v m="$SNAP_DIR" '$1 !~ /^#/ && $2 == m { f = 1 } END { exit (f ? 0 : 1) }' "$FSTAB"
+}
+
+# İç içe ve boş /.snapshots'ı üst düzey @snapshots alt birimine taşır. Dolu ise hiç dokunmaz.
+convert_snapshots() {
+    local root_line src opts dev tmp
+    if (( dry )); then
+        say "  $SNAP_DIR iç içe ve boş: üst düzey @snapshots alt birimine taşınır."
+        doit btrfs subvolume delete "$SNAP_DIR"
+        doit mount -o subvolid=5 KOK_AYGIT GECICI_DIZIN
+        doit btrfs subvolume create GECICI_DIZIN/@snapshots
+        doit umount GECICI_DIZIN
+        doit mkdir -p "$SNAP_DIR"
+        say "  $FSTAB: $SNAP_DIR satırı eklenir (subvol=/@snapshots; yedek: $FSTAB.tilos-yedek)."
+        doit mount "$SNAP_DIR"
+        doit chmod 750 "$SNAP_DIR"
+        return 0
+    fi
+
+    # Hiçbir şey silinmeden önce fstab'daki kök satırı doğrulanır.
+    root_line="$(awk '$1 !~ /^#/ && $2 == "/" && $3 == "btrfs" { print; exit }' "$FSTAB")"
+    [[ -n "$root_line" ]] || die "$FSTAB içinde btrfs kök satırı yok; hiçbir şey değiştirilmedi."
+    if [[ ! -e "$FSTAB.tilos-yedek" ]]; then
+        cp -a -- "$FSTAB" "$FSTAB.tilos-yedek"
+        say "fstab yedeklendi: $FSTAB.tilos-yedek"
+    fi
+
+    dev="$(mount_field / 3 | sed 's/\[.*\]$//')"
+    [[ -n "$dev" ]] || die "kök aygıt bulunamadı; hiçbir şey değiştirilmedi."
+
+    btrfs subvolume delete "$SNAP_DIR"
+    tmp="$(mktemp -d)"
+    mount -o subvolid=5 "$dev" "$tmp"
+    [[ -d "$tmp/@snapshots" ]] || btrfs subvolume create "$tmp/@snapshots"
+    umount "$tmp"
+    rmdir "$tmp"
+    mkdir -p "$SNAP_DIR"
+
+    if ! fstab_has_snap; then
+        src="$(awk '{ print $1 }' <<<"$root_line")"
+        # Kök satırının seçenekleri, eski subvol=/subvolid= dışında aynen korunur.
+        opts="$(awk '{ print $4 }' <<<"$root_line" | awk -F, '{
+            o = ""
+            for (i = 1; i <= NF; i++) if ($i !~ /^subvol(id)?=/) o = o (o == "" ? "" : ",") $i
+            print o }')"
+        opts="${opts:+$opts,}subvol=/@snapshots"
+        [[ -z "$(tail -c1 "$FSTAB")" ]] || printf '\n' >> "$FSTAB"
+        printf '%s\t%s\tbtrfs\t%s\t0 0\n' "$src" "$SNAP_DIR" "$opts" >> "$FSTAB"
+        say "fstab: $SNAP_DIR satırı eklendi (subvol=/@snapshots)."
+    fi
+    mount "$SNAP_DIR"
+    chmod 750 "$SNAP_DIR"
+    say "/.snapshots üst düzey @snapshots alt birimine taşındı."
+}
+
+step_snapper_root() {
+    if [[ ! -f "$CONF_DIR/root" ]]; then
+        doit snapper --no-dbus -c root create-config /
+        if (( dry )); then
+            say "  (create-config /.snapshots alt birimini oluşturur; boşsa @snapshots düzenine taşınır.)"
+            return 0
+        fi
+    fi
+    case "$(snap_state)" in
+        ayri) say "  /.snapshots zaten üst düzey @snapshots alt biriminde." ;;
+        ic-bos) convert_snapshots ;;
+        ic-dolu)
+            warn "/.snapshots iç içe ve içinde anlık görüntü var; silinmedi. Geri alma (--geri-al) için @snapshots düzeni gerekir: anlık görüntüleri yedekleyin, /.snapshots dizinini kaldırın, sonra tilos-btrfs'i yeniden çalıştırın." ;;
+        *) warn "/.snapshots bulunamadı; anlık görüntü düzeni kurulamadı." ;;
+    esac
+}
+
+step_home() {
+    if ! home_separate; then
+        say "  /home ayrı bir alt birim değil; home yapılandırması atlandı."
+        return 0
+    fi
+    if [[ -f "$CONF_DIR/home" ]]; then
+        say "  snapper home yapılandırması zaten var."
+        return 0
+    fi
+    doit snapper --no-dbus -c home create-config /home
+}
+
+# snapper yapılandırmasında tek bir anahtarı ayarlar (yoksa ekler).
+set_conf() { # DOSYA ANAHTAR DEĞER
+    local f="$1" k="$2" v="$3"
+    if (( dry )); then
+        say "  \$ snapper ayarı: $k=\"$v\""
+        return 0
+    fi
+    if grep -q "^${k}=" "$f"; then
+        sed -i "s|^${k}=.*|${k}=\"${v}\"|" "$f"
+    else
+        printf '%s="%s"\n' "$k" "$v" >> "$f"
+    fi
+}
+
+step_tune() {
+    local f="$CONF_DIR/root"
+    set_conf "$f" TIMELINE_CREATE yes
+    set_conf "$f" TIMELINE_LIMIT_HOURLY 5
+    set_conf "$f" TIMELINE_LIMIT_DAILY 7
+    set_conf "$f" TIMELINE_LIMIT_WEEKLY 0
+    set_conf "$f" TIMELINE_LIMIT_MONTHLY 0
+    set_conf "$f" TIMELINE_LIMIT_YEARLY 0
+    set_conf "$f" NUMBER_LIMIT 20
+    set_conf "$f" NUMBER_LIMIT_IMPORTANT 10
+}
+
+step_timers() {
+    local esc
+    esc="$(systemd-escape -p / 2>/dev/null || true)"
+    esc="${esc:--}"
+    doit systemctl enable --now snapper-timeline.timer snapper-cleanup.timer "btrfs-scrub@${esc}.timer"
+}
+
+step_snapshot() {
+    if [[ -e "$STATE_DIR/kuruldu" ]]; then
+        say "  İlk anlık görüntü zaten alınmış; yenisi alınmadı."
+        return 0
+    fi
+    doit snapper -c root create -d "TILOS ilk kurulum" --cleanup-algorithm number
+}
+
+step_marker() {
+    doit mkdir -p "$STATE_DIR"
+    doit touch "$STATE_DIR/kuruldu"
+}
+
+# Tam kurulum: paketler, düzen, ayarlar, zamanlayıcılar, ilk anlık görüntü.
+run_setup() {
+    step_packages
+    step_snapper_root
+    step_home
+    step_tune
+    step_timers
+    step_snapshot
+    step_marker
+}
+
+# archinstall sonrası: yalnızca paketler ve ilk açılış servisi.
+run_install() {
+    step_packages
+    doit systemctl enable tilos-btrfs-ilk-kurulum.service tilos-btrfs-cekirdek.service
+}
+
+# Planı (deneme modunda) gösterir; --dry-run ise çıkar, değilse onay sorup uygular.
+plan_and_run() {
+    local step="$1"
+    say "Plan (yapılacak adımlar):"
+    ( dry=1; "$step" )
+    if (( dry )); then
+        say ""
+        say "Deneme (--dry-run): hiçbir şey değiştirilmedi."
+        exit 0
+    fi
+    (( EUID_EFF == 0 )) || die "root olarak çalıştırın (sudo tilos-btrfs)"
+    if (( yes == 0 )); then
+        say ""
+        if ! confirm "Bu adımlar uygulansın mı?"; then
+            say "İptal edildi. Değişiklik yapılmadı."
+            exit 0
+        fi
+    fi
+    "$step"
+    say ""
+    say "Tamam. Anlık görüntüleri listelemek için: snapper -c root list"
+}
+
+show_status() {
+    local state sub n
+    state="$(snap_state)"
+    sub="$(root_subvol)"
+    say "TILOS btrfs durumu"
+    say "------------------"
+    say "  Kök dosya sistemi: btrfs"
+    say "  Kök alt birimi (subvolume): ${sub:-üst düzey (@ değil)}"
+    case "$state" in
+        ayri) say "  /.snapshots: üst düzey @snapshots alt birimi (geri alma destekli)" ;;
+        ic-*) say "  /.snapshots: iç içe (@ içinde); geri alma için @snapshots düzeni gerekir" ;;
+        *) say "  /.snapshots: yok" ;;
+    esac
+    if home_separate; then
+        say "  /home: ayrı btrfs alt birimi"
+    else
+        say "  /home: ayrı alt birim değil"
+    fi
+    say "  snapper yapılandırması: root $(varyok "$CONF_DIR/root"), home $(varyok "$CONF_DIR/home")"
+    say "  snap-pac: $(kurulu_mu snap-pac)"
+    say "  btrfs-assistant: $(kurulu_mu btrfs-assistant)"
+    if has_gui; then
+        say "  Masaüstü oturumu: var"
+    else
+        say "  Masaüstü oturumu: yok"
+    fi
+    say "  Zamanlayıcılar: snapper-timeline $(svc_state snapper-timeline.timer), snapper-cleanup $(svc_state snapper-cleanup.timer)"
+    say "  Btrfs scrub: $(svc_state "btrfs-scrub@-.timer")"
+    say "  Kurulum işareti: $(if [[ -e "$STATE_DIR/kuruldu" ]]; then echo var; else echo yok; fi)"
+    if [[ -d "$SNAP_DIR" ]]; then
+        n="$(ls -A "$SNAP_DIR" 2>/dev/null | wc -l | tr -d ' ')"
+        say "  $SNAP_DIR içindeki kayıt sayısı: $n"
+    fi
+    say "  Alt birimler:"
+    if (( TEST_MODE )); then
+        say "    (test modu: gerçek btrfs komutu çalıştırılmaz)"
+    else
+        local list
+        if list="$(btrfs subvolume list / 2>/dev/null)"; then
+            printf '%s\n' "$list" | sed 's/^/    /'
+        else
+            say "    (okunamadı; root gerekir)"
+        fi
+    fi
+    say ""
+    say "Yalnızca durum (--list): hiçbir şey değiştirilmedi."
+}
+
+# --geri-al N: kök alt birimini anlık görüntüyle değiştirir. Onay her zaman sorulur (--yes geçersiz).
+restore_flow() {
+    local n="$restore_n" snap date_s desc_s stamp yedek dev tmp
+    [[ "$n" =~ ^[0-9]+$ ]] || die "geri alma için snapper numarası verin, ör. tilos-btrfs --geri-al 12 (numaralar: snapper -c root list)"
+    if (( !dry && EUID_EFF != 0 )); then
+        die "geri alma için root olarak çalıştırın (sudo tilos-btrfs --geri-al $n)"
+    fi
+    [[ "$(root_fstype)" == btrfs ]] || die "kök dosya sistemi btrfs değil; geri alınacak anlık görüntü yok."
+    [[ "$(root_subvol)" == "@" ]] || die "kök alt birimi @ değil; geri alma yalnızca @ düzeninde yapılır."
+    [[ "$(snap_state)" == ayri ]] || die "geri alma için /.snapshots üst düzey @snapshots alt biriminde olmalı (iç içe düzende geri alma çalışmaz). Önce 'sudo tilos-btrfs' ile düzeni kurun."
+
+    snap="$SNAP_DIR/$n/snapshot"
+    [[ -d "$snap" ]] || die "anlık görüntü yok: $snap"
+    date_s="$(sed -n 's|.*<date>\(.*\)</date>.*|\1|p' "$SNAP_DIR/$n/info.xml" 2>/dev/null | awk 'NR == 1')"
+    desc_s="$(sed -n 's|.*<description>\(.*\)</description>.*|\1|p' "$SNAP_DIR/$n/info.xml" 2>/dev/null | awk 'NR == 1')"
+    say "Geri alınacak anlık görüntü: $n"
+    say "  Tarih: ${date_s:-bilinmiyor}"
+    say "  Açıklama: ${desc_s:-yok}"
+
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    yedek="@.yedek-$stamp"
+    dev="$(mount_field / 3 | sed 's/\[.*\]$//')"
+    say ""
+    say "Yapılacak (kök aygıt: ${dev:-bilinmiyor}):"
+    say "  mount -o subvolid=5 $dev GECICI_DIZIN   (üst düzey alt birim)"
+    say "  mv GECICI_DIZIN/@ GECICI_DIZIN/$yedek   (mevcut kök saklanır)"
+    say "  btrfs subvolume snapshot GECICI_DIZIN/@snapshots/$n/snapshot GECICI_DIZIN/@"
+    say "  umount GECICI_DIZIN"
+
+    if (( dry )); then
+        say ""
+        say "Deneme (--dry-run): hiçbir şey değiştirilmedi."
+        return 0
+    fi
+    if ! confirm "Kök sistem $n numaralı anlık görüntüye döndürülsün mü? Mevcut kök $yedek adıyla saklanır"; then
+        say "İptal edildi. Değişiklik yapılmadı."
+        return 0
+    fi
+
+    [[ -n "$dev" ]] || die "kök aygıt bulunamadı."
+    tmp="$(mktemp -d)"
+    mount -o subvolid=5 "$dev" "$tmp"
+    if [[ ! -d "$tmp/@" ]]; then
+        umount "$tmp"
+        rmdir "$tmp"
+        die "üst düzeyde @ yok; hiçbir şey değiştirilmedi."
+    fi
+    mv -- "$tmp/@" "$tmp/$yedek"
+    if ! btrfs subvolume snapshot "$tmp/@snapshots/$n/snapshot" "$tmp/@"; then
+        mv -- "$tmp/$yedek" "$tmp/@"
+        umount "$tmp"
+        rmdir "$tmp"
+        die "anlık görüntüden kopya alınamadı; kök eski hâline getirildi."
+    fi
+    umount "$tmp"
+    rmdir "$tmp"
+
+    say ""
+    say "Tamam. Kök sistem $n numaralı anlık görüntüye döndürüldü."
+    say "Eski kök $yedek adıyla duruyor. Silmek için:"
+    say "  sudo mount -o subvolid=5 $dev /mnt && sudo btrfs subvolume delete /mnt/$yedek && sudo umount /mnt"
+    say "Şimdi yeniden başlatın. Açılışta çekirdek uyumu kendiliğinden denetlenir; gerekirse bir kez daha yeniden başlatmanız istenir."
+}
+
+# Çalışan çekirdeğin modül dizini kök sistemde yoksa UKI'yi kök sistemdeki çekirdekten yeniden üretir.
+cekirdek_flow() {
+    local kver="${TILOS_BTRFS_UNAME:-$(uname -r)}"
+    if [[ -d "$MODULES_DIR/$kver" ]]; then
+        return 0
+    fi
+    say "Çalışan çekirdek ($kver) kök sistemde yok: büyük olasılıkla bir anlık görüntüye dönüldü ve ESP'deki UKI daha yeni bir çekirdekle kaldı."
+    say "UKI, kök sistemdeki çekirdekten yeniden üretilecek (mkinitcpio -P); 99-tilos-sign kancası imzalar."
+    if (( dry )); then
+        doit mkinitcpio -P
+        say ""
+        say "Deneme (--dry-run): hiçbir şey değiştirilmedi."
+        return 0
+    fi
+    (( EUID_EFF == 0 )) || die "çekirdek denetimi root olarak çalışmalı"
+    command -v mkinitcpio >/dev/null 2>&1 || die "mkinitcpio yok; UKI yeniden üretilemedi."
+    mkinitcpio -P
+    say "Tamam. Çekirdek ve UKI eşitlendi. Yeniden başlatın."
+}
+
+main() {
+    while (( $# > 0 )); do
+        case "$1" in
+            --list) mode="list" ;;
+            --dry-run) dry=1 ;;
+            --yes) yes=1 ;;
+            --gui) gui=1 ;;
+            --install-packages) mode="install" ;;
+            --cekirdek-denetle) mode="cekirdek" ;;
+            --geri-al)
+                mode="restore"
+                if (( $# >= 2 )); then
+                    restore_n="$2"
+                    shift
+                fi
+                ;;
+            -h|--help)
+                awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+                exit 0 ;;
+            *) die "bilinmeyen seçenek: $1" ;;
+        esac
+        shift
+    done
+
+    case "$mode" in
+        cekirdek) cekirdek_flow; return 0 ;;
+        restore) restore_flow; return 0 ;;
+    esac
+
+    if [[ "$(root_fstype)" != btrfs ]]; then
+        say "Kök dosya sistemi btrfs değil; yapılacak bir şey yok (bulunan: $(root_fstype))."
+        return 0
+    fi
+
+    compute_packages
+    case "$mode" in
+        list) show_status ;;
+        install) plan_and_run run_install ;;
+        apply)
+            if [[ "$(root_subvol)" != "@" ]]; then
+                die "kök alt birimi @ değil (bulunan: '$(root_subvol)'). TILOS düzeni yalnızca @ üzerinde kurulur; hiçbir şey değiştirilmedi."
+            fi
+            plan_and_run run_setup ;;
+    esac
+}
+
+main "$@"
