@@ -6,3 +6,9 @@
 ARCHISO_REPO_URL="https://gitlab.archlinux.org/archlinux/archiso.git"
 ARCHISO_TAG="v92"
 ARCHISO_COMMIT="8e3ead17e1e5cfde503534d23be918b8787d3dd3"
+
+# yay (AUR yardımcısı): AUR'daki yay-bin paketi; ikili dosya upstream GitHub sürümünden gelir.
+# Derleme yay-bin deposunu YAY_AUR_COMMIT'e sabitler; PKGBUILD sürümü YAY_VERSION ile eşleşmezse durur.
+YAY_AUR_URL="https://aur.archlinux.org/yay-bin.git"
+YAY_AUR_COMMIT="a2812a593d4017a657bbedf98761db78072b5e4c"
+YAY_VERSION="13.1.0-1"
