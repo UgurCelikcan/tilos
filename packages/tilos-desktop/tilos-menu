@@ -38,6 +38,16 @@ enter_bekle() {
     read -r _ || true
 }
 
+# Kurulum ve güncelleme başarısız olunca en sık iki nedeni açıklar.
+yetki_ipucu() {
+    local ad
+    ad="$(id -un)"
+    echo "- \"not in the sudoers file\" yazıyorsa hesabınızın yönetici yetkisi yoktur. Yetki vermek için"
+    echo "  Ctrl+Alt+F2 ile konsola geçip root olarak girin ve şunu yazın:"
+    echo "    echo '$ad ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-yonetici"
+    echo "- Yazmıyorsa parolanızı ve internet bağlantınızı denetleyip yeniden deneyin."
+}
+
 # ---- Pencere içi kipler ----
 case "${1:-}" in
 --bekle)
@@ -60,9 +70,9 @@ case "${1:-}" in
     echo "Bu işlem birkaç dakika sürebilir; parola istenirse yazıp Enter'a basın."
     echo
     if have yay; then
-        yay -Syu || echo "Güncelleme hata ile bitti."
+        yay -Syu || { echo "Güncelleme hata ile bitti."; yetki_ipucu; }
     else
-        sudo pacman -Syu || echo "Güncelleme hata ile bitti."
+        sudo pacman -Syu || { echo "Güncelleme hata ile bitti."; yetki_ipucu; }
     fi
     enter_bekle
     exit 0
@@ -134,7 +144,11 @@ case "${1:-}" in
             echo "Parolanız sorulabilir (yazarken görünmez). \"[Y/n]\" sorularında Enter \"evet\" demektir."
             echo
             if yay -S "$paket"; then echo; echo "Bitti. Programı Super+D ile açabilirsiniz."
-            else echo; echo "Kurulum tamamlanmadı."; fi
+            else
+                echo
+                echo "Kurulum tamamlanmadı."
+                yetki_ipucu
+            fi
             ;;
         *) echo "Vazgeçildi; hiçbir şey kurulmadı." ;;
     esac

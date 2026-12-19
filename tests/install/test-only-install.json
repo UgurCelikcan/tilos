@@ -110,6 +110,7 @@
     "users": [
         {
             "username": "tester",
+            "sudo": true,
             "!password": "tester-test-only",
             "groups": [
                 "wheel"
