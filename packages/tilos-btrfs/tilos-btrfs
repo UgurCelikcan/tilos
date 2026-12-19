@@ -337,7 +337,11 @@ step_initcpio() {
     mkdir -p "$INITCPIO_DIR"
     initcpio_icerik > "$INITCPIO_FILE"
     say "  mkinitcpio önayarı yazıldı: $INITCPIO_FILE"
-    doit mkinitcpio -P
+    if ! mkinitcpio -P; then
+        # Dosya kalırsa sonraki çalıştırma "zaten güncel" sanır; yeniden denenebilsin diye kaldırılır.
+        rm -f -- "$INITCPIO_FILE"
+        die "mkinitcpio başarısız; UKI yenilenemedi."
+    fi
 }
 
 step_timers() {
