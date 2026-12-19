@@ -588,6 +588,7 @@ canon_key() {  # sway tuşu → super+shift+bosluk biçimi
             Return) t=enter ;;
             Escape) t=esc ;;
             space) t=bosluk ;;
+            idotless) t=i ;;
             Left|Right|Up|Down|h|j|k|l) t=ok ;;   # ok tuşları ve H J K L takma adları: TSV'de "Ok tuşları"
             1[0-8]) t=$(( t - 9 )) ;;   # bindcode tuş numaraları: 10..18 = 1..9
             *) t="$(printf '%s' "$t" | tr 'A-Z' 'a-z')" ;;

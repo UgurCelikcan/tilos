@@ -70,8 +70,9 @@
     },
     "network": {
         "format-wifi": "\uf1eb {essid}",
-        "format-ethernet": "\uf0ac {ipaddr}",
+        "format-ethernet": "\uf0ac Kablolu",
         "format-disconnected": "\uf071 yok",
+        "min-length": 9,
         "max-length": 16,
         "on-click": "foot -c /usr/share/tilos-desktop/foot/foot.ini --app-id=tilos-pencere -T \"Wi-Fi ve ağ ayarları\" nmtui",
         "tooltip": true,

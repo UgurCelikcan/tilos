@@ -46,7 +46,9 @@ bindsym $mod+space exec tilos-menu
 # Super+F1: kısayol listesi (yazarak arayın, Esc ile kapatın).
 bindsym $mod+F1 exec tilos-yardim
 # Super+I: rastgele bir ipucu bildirimi.
+# Türkçe klavyede I tuşu "ı" (idotless), İ tuşu "i" üretir; ikisi de bağlanır.
 bindsym $mod+i exec tilos-ipucu
+bindsym $mod+idotless exec tilos-ipucu
 
 # ---- Pencere yönetimi ----
 # Super+Q: aktif pencereyi kapatır.
