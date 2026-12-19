@@ -1,7 +1,7 @@
 # TILOS kabuk paketi: zsh, istem, fzf, konsol fontu ve kurulum sonrası ayarlar (tilos-post-install).
 pkgname=tilos-shell
 pkgver=2.0
-pkgrel=1
+pkgrel=2
 pkgdesc='TILOS kabuk ortamı: zsh, starship istemi, öneri ve vurgulama, konsol fontu ve renk paleti'
 arch=('any')
 url=''

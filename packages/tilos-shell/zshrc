@@ -48,6 +48,17 @@ for _gz in /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlightin
 done
 unset _gz
 
+# Masaüstü: giriş kabuğu tty1'de açıldıysa Sway başlar. exec kullanılmaz; Sway kapanınca ya da
+# çökünce konsola dönülür. Karşılamadan önce çalışır, böylece fastfetch ekranın ilk çıktısı olmaz.
+# Atlama: ~/.config/tilos/konsol dosyası varsa. Display manager çalışıyorsa ya da etkinse Sway başlatılmaz.
+if [[ -o login && "$(tty 2>/dev/null)" == /dev/tty1 ]] && (( UID != 0 )) \
+    && [[ -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]] \
+    && [[ ! -e "$HOME/.config/tilos/konsol" ]] && (( $+commands[tilos-masaustu] )) \
+    && ! systemctl is-active --quiet display-manager.service 2>/dev/null \
+    && ! systemctl is-enabled --quiet display-manager.service 2>/dev/null; then
+    tilos-masaustu
+fi
+
 # Karşılama: yalnızca etkileşimli giriş kabuğunda ve oturum başına bir kez.
 # Alt kabuklar ve ssh komutları bu koşulu sağlamaz; TILOS_WELCOMED ortam değişkeni tekrarı engeller.
 if [[ -o login && -z "${TILOS_WELCOMED:-}" && -z "${SSH_ORIGINAL_COMMAND:-}" ]]; then
