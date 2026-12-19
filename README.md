@@ -322,8 +322,12 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 ### tilos-desktop
 
-![TILOS masaüstü önceki sürümü: iki terminal arasında dosya yöneticisi, üstte durum çubuğu](assets/screenshots/masaustu.png)
-*Önceki sürümün ekran görüntüsü. Yeni görünüm henüz bu görselde değil.*
+![TILOS masaüstü: yan yana terminaller ve dosya yöneticisi, üstte düğmeli çubuk](assets/screenshots/masaustu.png)
+*Pencereler kendiliğinden yan yana dizilir (Hyper-V, Secure Boot açık).*
+
+| TILOS menüsü (`Super+Boşluk`) | İlk açılış turu |
+|---|---|
+| ![TILOS menüsü: sık yapılan işlerin listesi](assets/screenshots/masaustu-menu.png) | ![Tanıtım turunun ilk sayfası](assets/screenshots/masaustu-tur.png) |
 
 Sway (Wayland kutucuk yöneticisi) üzerine kurulu bir masaüstü. Konsoldan başlar ve Linux bilmeden de kullanılabilecek
 şekilde tasarlanmıştır: tur, menü ve kısayol listesi her şeyi açıklar. Konsolda çalışmaya devam edebilirsiniz; tarayıcı,
@@ -413,9 +417,9 @@ Ağ: önayarda NetworkManager (`nm`) seçilidir; çubuk ağ durumunu gösterir. 
 btrfs seçtiyseniz `tilos-btrfs` btrfs-assistant'ı da kurar; bu uygulama `pkexec` ile açılır ve parola istemini polkit-gnome
 sağlar.
 
-**Test durumu:** Yeni görünüm (duvar kâğıdı, çubuk, TILOS menüsü, karşılama turu, ipuçları ve kısayol listesi) henüz
-sanal makinede ya da gerçek donanımda denenmedi. Önceki sürüm Hyper-V'de Secure Boot açıkken yazılım çizimiyle test
-edildi; gerçek ekran kartlarında ve NVIDIA ile denenmedi.
+**Test durumu:** Hyper-V'de Secure Boot açıkken, sıfırdan kurulan sistemde yazılım çizimiyle denendi: tur, menü, kısayol
+araması, ipuçları, menüden program kurma, ekran görüntüsü ve oturum menüsü. Gerçek ekran kartlarında, NVIDIA ile, Wi-Fi,
+ses ve parlaklık tuşlarıyla denenmedi.
 
 ## Doğrulama
 
@@ -729,8 +733,12 @@ zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fast
 
 ### tilos-desktop
 
-![TILOS desktop, previous version: file manager between two terminals, status bar on top](assets/screenshots/masaustu.png)
-*Screenshot of the previous version. The new look is not in this image yet.*
+![TILOS desktop: terminals and the file manager side by side, bar with buttons on top](assets/screenshots/masaustu.png)
+*Windows arrange themselves side by side (Hyper-V, Secure Boot on).*
+
+| TILOS menu (`Super+Space`) | First-login tour |
+|---|---|
+| ![TILOS menu: a list of everyday tasks](assets/screenshots/masaustu-menu.png) | ![First page of the welcome tour](assets/screenshots/masaustu-tur.png) |
 
 A desktop built on Sway (a Wayland tiling window manager) that starts from the console. It is designed so that someone
 who knows nothing about Linux can use it: the tour, the menu and the shortcut list explain everything. You keep working
@@ -823,9 +831,9 @@ Network: the preset selects NetworkManager (`nm`); the bar shows the network sta
 `nmtui`. If you chose btrfs, `tilos-btrfs` also installs btrfs-assistant; it is started with `pkexec`, and polkit-gnome
 provides its password prompt.
 
-**Testing status:** the new look (wallpaper, bar, TILOS menu, welcome tour, tips and shortcut list) has not yet been
-tested in a virtual machine or on real hardware. The previous version was tested in Hyper-V with Secure Boot on (software
-rendering); it was not tested on real graphics cards or with NVIDIA.
+**Testing status:** tried in Hyper-V with Secure Boot on, on a freshly installed system with software rendering: the tour,
+menu, shortcut search, tips, installing a program from the menu, screenshots and the session menu. Not tested on real
+graphics cards, with NVIDIA, Wi-Fi, sound or the brightness keys.
 
 ## Verification
 
