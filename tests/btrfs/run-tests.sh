@@ -275,7 +275,6 @@ end
 
 begin "cekirdek-dosyasi-yok-reddedilir"
 mkdir -p "$work/modules-bos"
-MODS_SAVED="$work/modules"
 UNAME="9.9.9-yok"
 out="$(env TILOS_BTRFS_MODULES_DIR="$work/modules-bos" TILOS_BTRFS_BOOT_DIR="$work/boot" TILOS_BTRFS_UNAME=9.9.9-yok \
     TILOS_BTRFS_EUID=0 TILOS_BTRFS_STATE_DIR="$work/state" "$T" --dry-run --cekirdek-denetle </dev/null 2>&1)" && rc=0 || rc=$?
