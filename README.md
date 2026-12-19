@@ -339,7 +339,7 @@ Paketler resmî depodandır ve kurulum sırasında indirilir; canlı ISO'nun pak
   hiçbir şey başlatmaz.
 - Günlük: `~/.local/state/tilos/sway.log`. Sway hata ile kapanırsa konsolda bu yol gösterilir.
 - Konsola dönmek için `Super+Shift+E` ile oturum menüsünden "Oturumu kapat" seçin. Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir; tty2-6 düz konsol olarak kalır.
-- Otomatik başlatmayı kapatmak için: `touch ~/.config/tilos/konsol`.
+- Otomatik başlatmayı kapatmak için: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
 
 Kısayollar (Super = Windows tuşu):
 
@@ -698,7 +698,7 @@ Packages: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWi
 - `tilos-masaustu --dry-run`: shows the keyboard layout, the renderer, the configuration file and the command it would run; it starts nothing.
 - Log: `~/.local/state/tilos/sway.log`. If Sway exits with an error, the console shows this path.
 - To return to the console, press `Super+Shift+E` and choose "Oturumu kapat" (log out) in the session menu. While Sway runs, `Ctrl+Alt+F2` switches to tty2; tty2-6 remain plain consoles.
-- To turn off the automatic start: `touch ~/.config/tilos/konsol`.
+- To turn off the automatic start: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
 
 Shortcuts (Super = Windows key):
 
