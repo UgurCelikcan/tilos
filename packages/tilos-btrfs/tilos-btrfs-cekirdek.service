@@ -1,6 +1,8 @@
 [Unit]
 Description=TILOS calisan cekirdek ile kok sistem uyumu denetimi
+RequiresMountsFor=/boot
 After=local-fs.target
+Before=tilos-btrfs-ilk-kurulum.service systemd-user-sessions.service getty.target display-manager.service
 ConditionPathIsDirectory=/boot/EFI
 
 [Service]
