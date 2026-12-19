@@ -96,13 +96,18 @@ cp -a -- "${root}/overlay/." "$profile/"
 
 say "TILOS paketleri derleniyor"
 install -d -- "$repo" "$pkgs"
-tilos_pkgs=(tilos-secureboot tilos-gpu tilos-cpu tilos-btrfs tilos-shell)
+tilos_pkgs=(tilos-secureboot tilos-gpu tilos-cpu tilos-btrfs tilos-shell tilos-desktop)
 for name in "${tilos_pkgs[@]}"; do
     src="${root}/packages/${name}"
     [[ -f "${src}/PKGBUILD" ]] || die "PKGBUILD yok: $src"
     rm -rf -- "${pkgs:?}/${name}"
     cp -a -- "$src" "${pkgs}/${name}"
-    (cd -- "${pkgs}/${name}" && makepkg -sf --noconfirm)
+    if [[ "$name" == tilos-desktop ]]; then
+        # Yalnızca dosya paketi: çalışma zamanı bağımlılıkları (Sway, Firefox vb.) derleme makinesine kurulmaz.
+        (cd -- "${pkgs}/${name}" && makepkg -fd --noconfirm)
+    else
+        (cd -- "${pkgs}/${name}" && makepkg -sf --noconfirm)
+    fi
     shopt -s nullglob
     built=("${pkgs}/${name}/${name}"-*.pkg.tar.zst)
     shopt -u nullglob

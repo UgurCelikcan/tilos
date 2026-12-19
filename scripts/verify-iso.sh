@@ -156,6 +156,10 @@ ok "yerel [tilos] deposu ISO içinde"
 sfs_has_file "usr/share/tilos/repo/yay-bin-${YAY_VERSION}-x86_64.pkg.tar.zst" \
     || die "ISO'da yay-bin-${YAY_VERSION} paketi yok"
 ok "yay-bin paketi ISO içindeki [tilos] deposunda"
+desk_ver="$(sed -n 's/^pkgver=//p' "${root}/packages/tilos-desktop/PKGBUILD")-$(sed -n 's/^pkgrel=//p' "${root}/packages/tilos-desktop/PKGBUILD")"
+sfs_has_file "usr/share/tilos/repo/tilos-desktop-${desk_ver}-any.pkg.tar.zst" \
+    || die "ISO'da tilos-desktop-${desk_ver} paketi yok"
+ok "tilos-desktop paketi ISO içindeki [tilos] deposunda (canlı paket listesinde değil)"
 live_conf="$(sfs_cat etc/pacman.conf)"
 grep -q '^Server = file:///usr/share/tilos/repo$' <<<"$live_conf" \
     || die "canlı pacman.conf [tilos] yolu ISO içi yol değil"

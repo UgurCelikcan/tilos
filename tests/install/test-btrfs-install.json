@@ -13,6 +13,9 @@
         "bootloader": "Systemd-boot",
         "uki": true
     },
+    "network_config": {
+        "type": "nm"
+    },
     "kernels": [
         "linux"
     ],
@@ -23,6 +26,7 @@
         "tilos-cpu",
         "tilos-btrfs",
         "tilos-shell",
+        "tilos-desktop",
         "yay-bin",
         "base-devel",
         "git"

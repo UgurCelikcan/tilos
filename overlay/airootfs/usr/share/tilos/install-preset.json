@@ -11,12 +11,16 @@
         "bootloader": "Systemd-boot",
         "uki": true
     },
+    "network_config": {
+        "type": "nm"
+    },
     "packages": [
         "tilos-secureboot",
         "tilos-gpu",
         "tilos-cpu",
         "tilos-btrfs",
         "tilos-shell",
+        "tilos-desktop",
         "yay-bin",
         "base-devel",
         "git"
