@@ -166,7 +166,7 @@ kur
 
 `kur` UEFI ve internet bağlantısını denetler (kablosuz için `iwctl`), sonra archinstall'ın normal etkileşimli menüsünü açar.
 Önayar (`/usr/share/tilos/install-preset.json`) şunları ayarlar: systemd-boot ve UKI, Türkçe klavye (`trq`), konsol fontu
-(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. Disk,
+(`ter-v16n`), saat dilimi `Europe/Istanbul`, paketler `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `tilos-desktop`, `yay-bin`, `base-devel`, `git`. Ağ yöneticisi NetworkManager (`nm`) seçilidir. Disk,
 kullanıcı ve parola önayarda **yoktur**; hepsi menüde seçilir.
 
 archinstall menüsünde diski elle bölümlendiriyorsanız FAT32 `/boot` bölümünde hem `boot` hem `esp` bayrağı olmalıdır;
@@ -320,17 +320,76 @@ Terminus konsol fontu. Ayarlar `/usr/share/tilos-shell/` altındadır; kullanıc
 Nerd Font simgesi içermeyen istem kullanılır. Karşılama (fastfetch) yalnızca etkileşimli giriş kabuğunda, oturum başına
 bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
+### tilos-desktop
+
+Sway (Wayland kutucuk yöneticisi) ile konsolda çalışırken açılan bir masaüstü ortamı. Konsoldan çalışmaya devam
+edersiniz: tty1'de giriş yapınca Sway açılır, tarayıcı, dosya yöneticisi ve ses ayarı gibi grafik uygulamalar Sway içinde
+ayrı pencerelerde açılır. Sway içindeki terminalde `firefox &` yazarak da uygulama açabilirsiniz. Sway kapanınca ya da
+çökünce konsola dönülür. **Bu bölüm henüz test edilmedi:** paket derlenmedi ve Sway bir sanal makinede açılmadı.
+
+Paketler: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire ve WirePlumber, grim, slurp,
+wl-clipboard, brightnessctl, xdg-desktop-portal-wlr ve -gtk, polkit-gnome, xorg-xwayland, Noto yazı tipleri, dbus, less.
+Paketler resmî depodandır ve kurulum sırasında indirilir; canlı ISO'nun paket listesinde değildir.
+
+- `tilos-masaustu`: Sway'i başlatır. Grafik oturumu içinde ya da root olarak çalıştırılmaz.
+- `tilos-masaustu --dry-run`: klavye düzenini, render modunu, yapılandırma dosyasını ve çalıştırılacak komutu gösterir;
+  hiçbir şey başlatmaz.
+- Günlük: `~/.local/state/tilos/sway.log`. Sway hata ile kapanırsa konsolda bu yol gösterilir.
+- Konsola dönmek için `Super+Shift+E`. Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir; tty2-6 düz konsol olarak kalır.
+- Otomatik başlatmayı kapatmak için: `touch ~/.config/tilos/konsol`.
+
+Kısayollar (Super = Windows tuşu):
+
+| Tuş | İşlev |
+|---|---|
+| `Super+Enter` | terminal (foot) |
+| `Super+D` | uygulama başlatıcı (fuzzel); yazıp Enter ile açın |
+| `Super+B` / `Super+E` | Firefox / Thunar |
+| `Super+F1` | kısayol listesi (`/usr/share/tilos-desktop/kisayollar.txt`) |
+| `Super+Q` / `Super+F` | pencereyi kapat / tam ekran |
+| `Super+Shift+Boşluk` | pencereyi yüzer hale getir |
+| `Super+Ok tuşları`, `Super+h/j/k/l` | odağı değiştir; `Shift` ile pencereyi taşı |
+| `Super+1`...`Super+9` | çalışma alanına geç; `Shift` ile pencereyi taşı |
+| `Super+Escape` | ekranı kilitle |
+| `Super+Shift+E` | oturumu kapat (onay ister); `Super+Shift+C` yapılandırmayı yeniden yükler |
+| `Print` / `Shift+Print` | tüm ekran (`~/Resimler`) / alan seç ve panoya kopyala |
+| ses ve parlaklık tuşları | ses, sessiz, mikrofon ve parlaklık |
+
+Klavye düzeni `/etc/vconsole.conf` dosyasından okunur (`XKBLAYOUT`; yoksa `KEYMAP` değeri `tr` ile başlıyorsa Türkçe
+düzen). Sayı tuşları Türkçe Q düzeninde de çalışır.
+
+Özelleştirme:
+
+- `~/.config/tilos/sway.d/*.conf` dosyaları Sway yapılandırmasının sonunda okunur (ek kısayollar, pencere kuralları).
+- `~/.config/sway/config` dosyası varsa paketteki yapılandırma hiç kullanılmaz; tüm ayarı kendiniz yazabilirsiniz.
+- waybar, foot, fuzzel ve mako ayarları `/usr/share/tilos-desktop/` altındadır ve Sway tarafından komut satırında açıkça
+  verilir; `~/.config/waybar` gibi kendi dosyalarınız bunları değiştirmez.
+
+NVIDIA: tescilli NVIDIA sürücüsü yüklüyse `tilos-masaustu` Sway'i `--unsupported-gpu` ile açar ve bunu bir satırla
+bildirir. Sway bu sürücüyü resmî olarak desteklemez; siyah ekran ya da kararsızlık görülebilir. Gerçek donanımda denenmedi.
+Render düğümü yoksa (sanal makine) yazılım çizimi (pixman) kullanılır.
+
+Giriş ekranı: archinstall menüsünde başka bir masaüstü seçerseniz o masaüstünün giriş ekranı kurulur. Bu durumda
+`tilos-masaustu` tty1 girişinde otomatik başlatılmaz; Sway oturumunu o giriş ekranından seçebilirsiniz.
+
+Ağ: önayarda NetworkManager (`nm`) seçilidir; waybar ağ durumunu gösterir. Konsolda bağlantı için `nmtui` kullanılabilir.
+btrfs seçtiyseniz `tilos-btrfs` btrfs-assistant'ı da kurar; bu uygulama `pkexec` ile açılır ve parola istemini polkit-gnome
+sağlar.
+
 ## Doğrulama
 
 - `scripts/verify-iso.sh ISO`: Shim'in iki Microsoft CA ile imzalı olduğunu, `grubx64.efi`'nin ISO anahtarıyla imzalı ve
   `.sbat` içerdiğini, çekirdeklerin imzalı olduğunu, `shellx64.efi` ve imzasız memtest dosyalarının bulunmadığını,
-  özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[tilos]` deposunun ISO içinde bulunduğunu denetler.
+  özel anahtarın ISO ağacında ve `airootfs.sfs` içinde olmadığını, yerel `[tilos]` deposunun ve içindeki `tilos-desktop` paketinin ISO içinde bulunduğunu denetler.
 - `tests/gpu/run-tests.sh`: `tilos-gpu` için sahte `lspci` çıktılarıyla öneri denetimi (kartlar: Intel, AMD, NVIDIA
   Turing/Maxwell/Kepler/Fermi, hibrit ve bilinmeyen).
 - `tests/cpu/run-tests.sh`: `tilos-cpu` için sahte `cpuinfo` ve pil dizinleriyle öneri denetimi (Intel ve AMD dizüstü,
   Intel masaüstü, Intel sanal makine, tlp'li dizüstü, zaten kurulu mikrokod, bilinmeyen üretici, `--dry-run` ve onaysız iptal).
 - `tests/btrfs/run-tests.sh`: `tilos-btrfs` için sahte bağlantı tablosu, oturum ve çekirdek dizinleriyle denetim (btrfs değil,
   masaüstü var/yok, zaten kurulu paketler, kök `@` değil, `--dry-run`, onaysız iptal, geri alma koşulları, çekirdek uyumu).
+- `tests/desktop/run-tests.sh`: `tilos-masaustu` için klavye düzeni (vconsole ve `tr` yedeği), NVIDIA bayrağı, pixman yedeği,
+  kullanıcı yapılandırmasının tercihi, oturum içinde ve root olarak reddetme, `--dry-run`; Sway yapılandırmasında yinelenen
+  tuş olmaması ve kullanılan her programın bir `depends` paketinde bulunması.
 
 ## Bilinen sınırlar
 
@@ -499,7 +558,7 @@ In the live environment the session opens as root; `sudo` is not needed:
 kur
 ```
 
-`kur` checks UEFI and the internet connection (`iwctl` is used for wireless), then opens archinstall's normal interactive menu. The preset (`/usr/share/tilos/install-preset.json`) sets: systemd-boot and UKI, Turkish keyboard layout (`trq`), console font (`ter-v16n`), time zone `Europe/Istanbul`, and the packages `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `yay-bin`, `base-devel`, `git`. The disk, user and password are **not** in the preset; all of them are selected in the menu.
+`kur` checks UEFI and the internet connection (`iwctl` is used for wireless), then opens archinstall's normal interactive menu. The preset (`/usr/share/tilos/install-preset.json`) sets: systemd-boot and UKI, Turkish keyboard layout (`trq`), console font (`ter-v16n`), time zone `Europe/Istanbul`, and the packages `tilos-secureboot`, `tilos-gpu`, `tilos-cpu`, `tilos-btrfs`, `tilos-shell`, `tilos-desktop`, `yay-bin`, `base-devel`, `git`. The network manager is NetworkManager (`nm`). The disk, user and password are **not** in the preset; all of them are selected in the menu.
 
 If you partition the disk manually in the archinstall menu, the FAT32 `/boot` partition must have both the `boot` and `esp` flags; otherwise archinstall fails with "Could not detect ESP".
 
@@ -623,12 +682,58 @@ Kernel modules from AUR (DKMS) are not signed with the TILOS key. These modules 
 
 zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fastfetch, JetBrains Mono Nerd Font, Terminus console font. Settings are under `/usr/share/tilos-shell/`. The user's `~/.zshrc` only calls `/usr/share/tilos-shell/zshrc`; the rest can be edited freely. In the console (TERM=linux) a prompt without Nerd Font icons is used. The greeting (fastfetch) runs only in an interactive login shell, once per session. `rm`, `cp` and `mv` are not replaced with aliases.
 
+### tilos-desktop
+
+A desktop environment based on Sway (a Wayland tiling window manager) that starts from the console. You keep working in the CLI: logging in on tty1 starts Sway, and graphical applications (browser, file manager, audio settings) open in their own windows inside Sway. You can also open applications from the terminal inside Sway, for example by typing `firefox &`. Leaving or crashing Sway returns you to the console. **This section has not been tested yet:** the package has not been built and Sway has not been started in a virtual machine.
+
+Packages: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire and WirePlumber, grim, slurp, wl-clipboard, brightnessctl, xdg-desktop-portal-wlr and -gtk, polkit-gnome, xorg-xwayland, Noto fonts, dbus, less. The packages come from the official repositories and are downloaded during installation; they are not in the live ISO's package list.
+
+- `tilos-masaustu`: starts Sway. It refuses to run inside a graphical session or as root.
+- `tilos-masaustu --dry-run`: shows the keyboard layout, the renderer, the configuration file and the command it would run; it starts nothing.
+- Log: `~/.local/state/tilos/sway.log`. If Sway exits with an error, the console shows this path.
+- To return to the console, press `Super+Shift+E`. While Sway runs, `Ctrl+Alt+F2` switches to tty2; tty2-6 remain plain consoles.
+- To turn off the automatic start: `touch ~/.config/tilos/konsol`.
+
+Shortcuts (Super = Windows key):
+
+| Key | Action |
+|---|---|
+| `Super+Enter` | terminal (foot) |
+| `Super+D` | application launcher (fuzzel); type and press Enter |
+| `Super+B` / `Super+E` | Firefox / Thunar |
+| `Super+F1` | shortcut list (`/usr/share/tilos-desktop/kisayollar.txt`) |
+| `Super+Q` / `Super+F` | close window / fullscreen |
+| `Super+Shift+Space` | toggle floating for the window |
+| `Super+arrow keys`, `Super+h/j/k/l` | change focus; add `Shift` to move the window |
+| `Super+1`...`Super+9` | switch workspace; add `Shift` to move the window |
+| `Super+Escape` | lock the screen |
+| `Super+Shift+E` | exit the session (asks for confirmation); `Super+Shift+C` reloads the configuration |
+| `Print` / `Shift+Print` | whole screen (`~/Resimler`) / select an area and copy it to the clipboard |
+| volume and brightness keys | volume, mute, microphone and brightness |
+
+The keyboard layout is read from `/etc/vconsole.conf` (`XKBLAYOUT`; if it is missing and `KEYMAP` starts with `tr`, the Turkish layout is used). The number keys also work on the Turkish Q layout.
+
+Customisation:
+
+- Files `~/.config/tilos/sway.d/*.conf` are read at the end of the Sway configuration (extra shortcuts, window rules).
+- If `~/.config/sway/config` exists, the packaged configuration is not used at all; you can write the whole configuration yourself.
+- The waybar, foot, fuzzel and mako settings are under `/usr/share/tilos-desktop/` and are passed explicitly on the command line by Sway; your own files such as `~/.config/waybar` do not change them.
+
+NVIDIA: if the proprietary NVIDIA driver is loaded, `tilos-masaustu` starts Sway with `--unsupported-gpu` and prints one line saying so. Sway does not officially support this driver, so a black screen or instability is possible. Not tested on real hardware. Without a render node (virtual machines) software rendering (pixman) is used.
+
+Login screen: if you choose another desktop in the archinstall menu, that desktop's login screen (display manager) is installed. In that case `tilos-masaustu` does not start automatically on tty1; you can select the Sway session from that login screen.
+
+Network: the preset selects NetworkManager (`nm`); waybar shows the network status. To connect from the console, use `nmtui`. If you chose btrfs, `tilos-btrfs` also installs btrfs-assistant; it is started with `pkexec`, and polkit-gnome provides its password prompt.
+
 ## Verification
 
-- `scripts/verify-iso.sh ISO`: checks that shim is signed by both Microsoft CAs; that `grubx64.efi` is signed with the ISO key and contains `.sbat`; that the kernels are signed; that `shellx64.efi` and unsigned memtest files are absent; that the private key is absent from the ISO tree and from `airootfs.sfs`; and that the local `[tilos]` repository is inside the ISO.
+- `scripts/verify-iso.sh ISO`: checks that shim is signed by both Microsoft CAs; that `grubx64.efi` is signed with the ISO key and contains `.sbat`; that the kernels are signed; that `shellx64.efi` and unsigned memtest files are absent; that the private key is absent from the ISO tree and from `airootfs.sfs`; and that the local `[tilos]` repository, including the `tilos-desktop` package, is inside the ISO.
 - `tests/gpu/run-tests.sh`: suggestion checks for `tilos-gpu` with fake `lspci` output (cards: Intel, AMD, NVIDIA Turing/Maxwell/Kepler/Fermi, hybrid and unknown).
 - `tests/cpu/run-tests.sh`: suggestion checks for `tilos-cpu` with fake `cpuinfo` and battery directories (Intel and AMD laptops, Intel desktop, Intel virtual machine, laptop with tlp, microcode already installed, unknown vendor, `--dry-run`, and cancellation without confirmation).
 - `tests/btrfs/run-tests.sh`: checks for `tilos-btrfs` with a fake mount table, session and kernel directories (not btrfs, desktop present or absent, packages already installed, root not `@`, `--dry-run`, cancellation without confirmation, rollback preconditions, kernel match).
+- `tests/desktop/run-tests.sh`: `tilos-masaustu` keyboard layout (vconsole and the `tr` fallback), NVIDIA flag, pixman fallback,
+  preference for the user's configuration, refusal inside a session and as root, `--dry-run`; and in the Sway configuration,
+  no duplicate key bindings and every program it calls belonging to a `depends` package.
 
 <a id="en-known-limitations"></a>
 ## Known limitations
