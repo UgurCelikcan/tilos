@@ -238,6 +238,86 @@ want_text "tilos-sb-sync --if-configured"
 UNAME="6.1.0-test"
 end
 
+begin "cekirdek-deneme-yeniden-baslatma-planlanir"
+UNAME="9.9.9-yok"
+run --dry-run --cekirdek-denetle
+want_rc 0
+want_text "systemctl reboot"
+want_text "mkinitcpio -P"
+want_text "install -Dm644"
+if [[ -e "$work/state/cekirdek-denendi" ]]; then echo "FAIL ${AD}: deneme işaret dosyası yazdı"; fail=1; fi
+UNAME="6.1.0-test"
+end
+
+begin "cekirdek-dongu-korumasi"
+mkdir -p "$work/state"
+printf '%s\n' "9.9.9-yok" > "$work/state/cekirdek-denendi"
+UNAME="9.9.9-yok"; EUIDV=0
+run --cekirdek-denetle
+want_rc 1
+want_text "daha önce denendi"
+want_text "El ile onarın"
+if [[ ! -e "$work/state/cekirdek-denendi" ]]; then echo "FAIL ${AD}: koruma işareti silindi"; fail=1; fi
+UNAME="6.1.0-test"; EUIDV=1000
+rm -rf -- "$work/state"
+end
+
+begin "cekirdek-uyumlu-isareti-siler"
+mkdir -p "$work/state"
+printf '%s\n' "6.1.0-test" > "$work/state/cekirdek-denendi"
+UNAME="6.1.0-test"
+run --cekirdek-denetle
+want_rc 0
+want_empty
+if [[ -e "$work/state/cekirdek-denendi" ]]; then echo "FAIL ${AD}: işaret silinmedi"; fail=1; fi
+rm -rf -- "$work/state"
+end
+
+begin "cekirdek-dosyasi-yok-reddedilir"
+mkdir -p "$work/modules-bos"
+MODS_SAVED="$work/modules"
+UNAME="9.9.9-yok"
+out="$(env TILOS_BTRFS_MODULES_DIR="$work/modules-bos" TILOS_BTRFS_BOOT_DIR="$work/boot" TILOS_BTRFS_UNAME=9.9.9-yok \
+    TILOS_BTRFS_EUID=0 TILOS_BTRFS_STATE_DIR="$work/state" "$T" --dry-run --cekirdek-denetle </dev/null 2>&1)" && rc=0 || rc=$?
+want_rc 1
+want_text "kök sistemde çekirdek yok"
+UNAME="6.1.0-test"
+end
+
+# ---- mkinitcpio önayarı (kurulum ve düzen akışları, deneme) ----
+begin "initcpio-kurulum-planlanir"
+run --dry-run --install-packages
+want_rc 0
+want_text "tilos-btrfs.conf yaz"
+want_text "mkinitcpio -P"
+end
+
+begin "initcpio-duzen-planlanir"
+run --dry-run
+want_rc 0
+want_text "tilos-btrfs.conf yaz"
+if [[ -e "$work/initcpio" ]]; then echo "FAIL ${AD}: deneme önayar dosyası yazdı"; fail=1; fi
+end
+
+# ---- home yapılandırması ayarları ----
+begin "home-ayni-sinirlar-ayri-home"
+MOUNTS="$MOUNTS_AYRI"; CONF="$work/snapper-ok"
+run --dry-run
+want_rc 0
+n="$(grep -c -F 'TIMELINE_LIMIT_YEARLY="0"' <<<"$out" || true)"
+if [[ "$n" != 2 ]]; then echo "FAIL ${AD}: root ve home için 2 satır beklendi, bulunan $n"; fail=1; fi
+want_text "NUMBER_LIMIT_IMPORTANT=\"10\""
+MOUNTS="$MOUNTS_AT"; CONF="$work/snapper-yok"
+end
+
+begin "home-ayarlari-ayri-degil"
+MOUNTS="$MOUNTS_AT"; CONF="$work/snapper-yok"
+run --dry-run
+want_rc 0
+n="$(grep -c -F 'TIMELINE_LIMIT_YEARLY="0"' <<<"$out" || true)"
+if [[ "$n" != 1 ]]; then echo "FAIL ${AD}: yalnız root için 1 satır beklendi, bulunan $n"; fail=1; fi
+end
+
 if [[ "$fail" == 0 ]]; then
     echo "tüm tilos-btrfs testleri geçti"
 fi

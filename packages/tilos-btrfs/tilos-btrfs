@@ -16,7 +16,7 @@
 # /boot (ESP) anlık görüntüye girmez. Paketler yalnızca resmî depodan gelir (AUR yoktur).
 # Test ortam değişkenleri: TILOS_BTRFS_FSTYPE, TILOS_BTRFS_ROOT_SUBVOL, TILOS_BTRFS_MOUNTS_FILE, TILOS_BTRFS_SESSIONS_DIR,
 #   TILOS_BTRFS_SNAPPER_DIR, TILOS_BTRFS_SNAP_DIR, TILOS_BTRFS_STATE_DIR, TILOS_BTRFS_FSTAB, TILOS_BTRFS_EUID,
-#   TILOS_BTRFS_UNAME, TILOS_BTRFS_MODULES_DIR, TILOS_BTRFS_BOOT_DIR, TILOS_INSTALLED_CMD.
+#   TILOS_BTRFS_UNAME, TILOS_BTRFS_MODULES_DIR, TILOS_BTRFS_BOOT_DIR, TILOS_BTRFS_INITCPIO_DIR, TILOS_INSTALLED_CMD.
 #   TILOS_BTRFS_MOUNTS_FILE verilirse gerçek btrfs, systemctl ve bağlantı sorguları yapılmaz.
 set -euo pipefail
 
@@ -26,6 +26,8 @@ FSTAB="${TILOS_BTRFS_FSTAB:-/etc/fstab}"
 STATE_DIR="${TILOS_BTRFS_STATE_DIR:-/var/lib/tilos-btrfs}"
 MODULES_DIR="${TILOS_BTRFS_MODULES_DIR:-/usr/lib/modules}"
 BOOT_DIR="${TILOS_BTRFS_BOOT_DIR:-/boot}"
+INITCPIO_DIR="${TILOS_BTRFS_INITCPIO_DIR:-/etc/mkinitcpio.conf.d}"
+INITCPIO_FILE="$INITCPIO_DIR/tilos-btrfs.conf"
 ILK_KURULUM=1
 EUID_EFF="${TILOS_BTRFS_EUID:-$EUID}"
 TEST_MODE=0
@@ -292,8 +294,9 @@ set_conf() { # DOSYA ANAHTAR DEĞER
     fi
 }
 
-step_tune() {
-    local f="$CONF_DIR/root"
+# Bir snapper yapılandırmasına (root ya da home) aynı sınırları uygular.
+tune_config() { # DOSYA
+    local f="$1"
     set_conf "$f" TIMELINE_CREATE yes
     set_conf "$f" TIMELINE_LIMIT_HOURLY 5
     set_conf "$f" TIMELINE_LIMIT_DAILY 7
@@ -302,6 +305,39 @@ step_tune() {
     set_conf "$f" TIMELINE_LIMIT_YEARLY 0
     set_conf "$f" NUMBER_LIMIT 20
     set_conf "$f" NUMBER_LIMIT_IMPORTANT 10
+}
+
+step_tune() {
+    tune_config "$CONF_DIR/root"
+    # home yapılandırması varsa (deneme modunda henüz oluşmamış olabilir) aynı sınırlar uygulanır.
+    if [[ -f "$CONF_DIR/home" ]] || { (( dry )) && home_separate; }; then
+        tune_config "$CONF_DIR/home"
+    fi
+}
+
+# mkinitcpio önayarı: ESP'nin vfat ve NLS modülleri UKI'ye gömülür; geri alma sonrası /boot bağlanabilsin diye.
+initcpio_icerik() {
+cat <<'EOF'
+# TILOS: geri alma sonrası açılış. Çalışan çekirdeğin modülleri kök sistemde yoksa /boot (FAT32)
+# bağlanamaz ve açılış başarısız olur. Bu yüzden ESP'nin dosya sistemi modülleri UKI'ye gömülür.
+MODULES+=(vfat nls_cp437 nls_ascii nls_iso8859-1)
+EOF
+}
+
+step_initcpio() {
+    if [[ -f "$INITCPIO_FILE" ]] && [[ "$(<"$INITCPIO_FILE")" == "$(initcpio_icerik)" ]]; then
+        say "  mkinitcpio önayarı zaten güncel."
+        return 0
+    fi
+    if (( dry )); then
+        say "  \$ $INITCPIO_FILE yaz (vfat ve NLS modülleri UKI'ye eklenir)"
+        doit mkinitcpio -P
+        return 0
+    fi
+    mkdir -p "$INITCPIO_DIR"
+    initcpio_icerik > "$INITCPIO_FILE"
+    say "  mkinitcpio önayarı yazıldı: $INITCPIO_FILE"
+    doit mkinitcpio -P
 }
 
 step_timers() {
@@ -335,13 +371,15 @@ run_setup() {
     step_home
     step_tune
     step_timers
+    step_initcpio
     step_marker
     step_snapshot
 }
 
-# archinstall sonrası: yalnızca paketler ve ilk açılış servisi.
+# archinstall sonrası: paketler, mkinitcpio önayarı ve ilk açılış servisleri.
 run_install() {
     step_packages
+    step_initcpio
     doit systemctl enable tilos-btrfs-ilk-kurulum.service tilos-btrfs-cekirdek.service
 }
 
@@ -435,7 +473,7 @@ restore_flow() {
     date_s="$(sed -n 's|.*<date>\(.*\)</date>.*|\1|p' "$SNAP_DIR/$n/info.xml" 2>/dev/null | awk 'NR == 1')"
     desc_s="$(sed -n 's|.*<description>\(.*\)</description>.*|\1|p' "$SNAP_DIR/$n/info.xml" 2>/dev/null | awk 'NR == 1')"
     say "Geri alınacak anlık görüntü: $n"
-    say "  Tarih: ${date_s:-bilinmiyor}"
+    say "  Tarih (UTC): ${date_s:-bilinmiyor}"
     say "  Açıklama: ${desc_s:-yok}"
 
     stamp="$(date +%Y%m%d-%H%M%S)"
@@ -480,45 +518,79 @@ restore_flow() {
     say "Tamam. Kök sistem $n numaralı anlık görüntüye döndürüldü."
     say "Eski kök $yedek adıyla duruyor. Silmek için:"
     say "  sudo mount -o subvolid=5 $dev /mnt && sudo btrfs subvolume delete /mnt/$yedek && sudo umount /mnt"
-    say "Şimdi yeniden başlatın. Açılışta çekirdek uyumu kendiliğinden denetlenir; gerekirse bir kez daha yeniden başlatmanız istenir."
+    say "Şimdi yeniden başlatın. Bir sonraki açılışta çekirdek uyumu denetlenir; gerekirse sistem bir kez kendiliğinden yeniden başlatılır."
 }
 
-# Çalışan çekirdeğin modül dizini kök sistemde yoksa UKI'yi kök sistemdeki çekirdekten yeniden üretir.
+# Çalışan çekirdeğin modül dizini kök sistemde yoksa: kök sistemin çekirdeğini /boot'a kopyalar, UKI'yi yeniden
+# üretir, ESP'yi eşitler ve sistemi bir kez yeniden başlatır. Döngüyü önlemek için aynı çekirdek ikinci kez denenmez.
 cekirdek_flow() {
     local kver="${TILOS_BTRFS_UNAME:-$(uname -r)}"
+    local guard="$STATE_DIR/cekirdek-denendi"
+    local d pkgbase i
+    local -a kaynak=() hedef=()
+
     if [[ -d "$MODULES_DIR/$kver" ]]; then
+        # Uyumlu: önceki denemenin işaretini kaldırır ve sessizce çıkar.
+        if [[ -e "$guard" ]]; then
+            doit rm -f -- "$guard"
+        fi
         return 0
     fi
+
     say "Çalışan çekirdek ($kver) kök sistemde yok: büyük olasılıkla bir anlık görüntüye dönüldü ve ESP'deki UKI daha yeni bir çekirdekle kaldı."
-    say "Kök sistemdeki çekirdekler /boot'a kopyalanacak, UKI yeniden üretilecek (mkinitcpio -P; 99-tilos-sign imzalar)"
-    say "ve ESP imzaları tilos-sb-sync ile yenilenecek."
-    # mkinitcpio önayarı /boot/vmlinuz-<pkgbase> dosyasını kullanır; bu dosya ESP'de olduğu için anlık
-    # görüntüye girmez ve hâlâ yeni çekirdektir. Önce kök sistemin kendi çekirdeği oraya kopyalanır
-    # (pacman'ın 90-mkinitcpio-install kancasının yaptığı gibi).
-    local d pkgbase kopya=0
+    say "Kök sistemin çekirdekleri /boot'a kopyalanacak, UKI yeniden üretilecek (mkinitcpio -P; 99-tilos-sign imzalar),"
+    say "ESP tilos-sb-sync ile eşitlenecek ve sistem bir kez kendiliğinden yeniden başlatılacak."
+
+    if (( !dry )); then
+        (( EUID_EFF == 0 )) || die "çekirdek denetimi root olarak çalışmalı"
+    fi
+
+    # Kaynak çekirdekler okunur (henüz hiçbir şey yazılmaz).
     for d in "$MODULES_DIR"/*/; do
         d="${d%/}"
         [[ -f "$d/pkgbase" && -f "$d/vmlinuz" ]] || continue
         pkgbase="$(<"$d/pkgbase")"
         [[ "$pkgbase" =~ ^[A-Za-z0-9._+-]+$ ]] || continue
-        doit install -Dm644 "$d/vmlinuz" "$BOOT_DIR/vmlinuz-$pkgbase"
-        kopya=1
+        kaynak+=("$d/vmlinuz")
+        hedef+=("$BOOT_DIR/vmlinuz-$pkgbase")
     done
+    (( ${#kaynak[@]} > 0 )) || die "kök sistemde çekirdek yok ($MODULES_DIR/*/vmlinuz); hiçbir şey değiştirilmedi."
+
+    if (( !dry )) && [[ -z "${TILOS_BTRFS_BOOT_DIR:-}" ]] && ! mountpoint -q "$BOOT_DIR"; then
+        die "$BOOT_DIR bağlı değil; ESP bağlanmadan UKI yeniden üretilemez. Önce 'mount $BOOT_DIR' ile bağlayın, yeniden başlatma yapılmadı."
+    fi
+
+    if [[ -f "$guard" && "$(<"$guard")" == "$kver" ]]; then
+        die "bu çekirdek ($kver) için otomatik onarım daha önce denendi ve sistem yeniden başlatıldı, ama hâlâ uyumsuz. Döngüyü önlemek için yeniden başlatılmadı. El ile onarın: 'sudo mkinitcpio -P', $BOOT_DIR içindeki çekirdek dosyalarını kontrol edin, sonra 'sudo tilos-sb-sync --if-configured'."
+    fi
+
+    if (( !dry )); then
+        command -v mkinitcpio >/dev/null 2>&1 || die "mkinitcpio yok; UKI yeniden üretilemedi."
+    fi
+
+    # Önce işaret yazılır: yarım kalan bir denemede bir sonraki açılış döngüye girmez.
+    doit mkdir -p "$STATE_DIR"
     if (( dry )); then
-        doit mkinitcpio -P
+        say "  \$ işaret yaz: $guard ($kver)"
+    else
+        printf '%s\n' "$kver" > "$guard"
+    fi
+    for i in "${!kaynak[@]}"; do
+        doit install -Dm644 "${kaynak[i]}" "${hedef[i]}"
+    done
+    doit mkinitcpio -P
+    if (( dry )); then
         doit tilos-sb-sync --if-configured
+        doit systemctl reboot
         say ""
         say "Deneme (--dry-run): hiçbir şey değiştirilmedi."
         return 0
     fi
-    (( kopya )) || die "kök sistemde çekirdek bulunamadı ($MODULES_DIR/*/vmlinuz); UKI yeniden üretilmedi."
-    (( EUID_EFF == 0 )) || die "çekirdek denetimi root olarak çalışmalı"
-    command -v mkinitcpio >/dev/null 2>&1 || die "mkinitcpio yok; UKI yeniden üretilemedi."
-    mkinitcpio -P
     if command -v tilos-sb-sync >/dev/null 2>&1; then
         tilos-sb-sync --if-configured
     fi
-    say "Tamam. Çekirdek ve UKI eşitlendi. Yeniden başlatın."
+    say "Tamam. Çekirdek ve UKI eşitlendi; sistem bir kez yeniden başlatılıyor."
+    systemctl reboot
 }
 
 main() {
