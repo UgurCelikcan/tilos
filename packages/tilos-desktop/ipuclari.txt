@@ -18,7 +18,7 @@ Super+Shift+1 ile Super+Shift+9 seçili pencereyi başka bir ekrana taşır.
 Ekran numaralarına çubukta tıklayarak da ekran değiştirebilirsiniz.
 Super+Escape ekranı kilitler; şifrenizle geri dönersiniz.
 Super+Shift+E oturum menüsünü açar: kilitleme, oturumu kapatma, yeniden başlatma, kapatma.
-Print tuşu tüm ekranın görüntüsünü ~/Resimler klasörüne kaydeder.
+Print tuşu tüm ekranın görüntüsünü Resimler (Pictures) klasörüne kaydeder.
 Shift+Print ile istediğiniz bölgeyi seçin; görüntü panoya kopyalanır ve belgeye yapıştırabilirsiniz.
 Super+Shift+C, ayar dosyalarını değiştirdikten sonra yapılandırmayı yeniden yükler.
 Ses tuşlarıyla ses düzeyi her seferinde yüzde 5 değişir.

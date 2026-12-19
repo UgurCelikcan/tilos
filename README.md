@@ -370,7 +370,7 @@ Super, klavyedeki Windows tuşudur.
 | `Super+R` | pencere boyutunu ok tuşlarıyla değiştir; Esc ile çık |
 | `Super+Escape` | ekranı kilitle |
 | `Super+Shift+E` | oturum menüsü: kilitle, oturumu kapat, yeniden başlat, bilgisayarı kapat |
-| `Print` / `Shift+Print` | tüm ekran (`~/Resimler`) / bölge seç ve panoya kopyala |
+| `Print` / `Shift+Print` | tüm ekran (Resimler / Pictures klasörü) / bölge seç ve panoya kopyala |
 | ses ve parlaklık tuşları | ses, sessiz, mikrofon ve parlaklık |
 
 Klavye düzeni `/etc/vconsole.conf` dosyasından okunur (`XKBLAYOUT`; yoksa `KEYMAP` değeri `tr` ile başlıyorsa Türkçe
@@ -778,7 +778,7 @@ Super is the Windows key on your keyboard.
 | `Super+R` | resize the window with the arrow keys; Esc leaves |
 | `Super+Escape` | lock the screen |
 | `Super+Shift+E` | session menu: lock, log out, restart, shut down |
-| `Print` / `Shift+Print` | whole screen (`~/Resimler`) / select an area and copy it to the clipboard |
+| `Print` / `Shift+Print` | whole screen (Pictures folder) / select an area and copy it to the clipboard |
 | volume and brightness keys | volume, mute, microphone and brightness |
 
 The keyboard layout is read from `/etc/vconsole.conf` (`XKBLAYOUT`; if it is missing and `KEYMAP` starts with `tr`, the

@@ -6,7 +6,9 @@
 # Kullanım:
 #   tilos-menu                 menüyü açar
 #   tilos-menu --bekle KOMUT   KOMUTU çalıştırır, bitince Enter bekler (menünün içinden açılır)
-#   tilos-menu --ara AD        yay ile arar, numarası seçilen programı kurar (pencere içinde çalışır)
+#   tilos-menu --ara AD        programı arar, sonuçları seçilebilir bir liste olarak gösterir
+#   tilos-menu --kur DEPO/AD   onay sorup kurar (pencere içinde çalışır)
+#   tilos-menu --ekran        ekran görüntüsünü Resimler klasörüne kaydeder (Print tuşu)
 #   tilos-menu --guncelle      sistemi günceller, bitince Enter bekler (pencere içinde çalışır)
 set -euo pipefail
 export LC_ALL=C.UTF-8 2>/dev/null || true
@@ -45,6 +47,14 @@ case "${1:-}" in
     enter_bekle
     exit 0
     ;;
+--ekran)
+    # Print tuşu: tüm ekranı kişisel Resimler klasörüne kaydeder ve yerini bildirir.
+    klasor="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Resimler")"
+    mkdir -p -- "$klasor"
+    if grim "$klasor/ekran-$(date +%Y%m%d-%H%M%S).png"; then bildir "Ekran görüntüsü kaydedildi: $klasor"
+    else bildir "Ekran görüntüsü alınamadı."; fi
+    exit 0
+    ;;
 --guncelle)
     echo "Sistem güncelleniyor: programlar ve sistem dosyaları yeni sürüme alınır."
     echo "Bu işlem birkaç dakika sürebilir; parola istenirse yazıp Enter'a basın."
@@ -59,9 +69,46 @@ case "${1:-}" in
     ;;
 --ara)
     ad="${2:-}"
-    # Paket adı yalnızca harf, rakam ve @._+- içerebilir; '-' ile başlayamaz (seçenek gibi yorumlanmasın).
+    # Program adı yalnızca harf, rakam ve @._+- içerebilir; '-' ile başlayamaz (seçenek gibi yorumlanmasın).
     if [[ ! "$ad" =~ ^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$ ]]; then
-        echo "Geçersiz program adı: $ad"
+        bildir "Geçersiz program adı. Boşluk kullanmadan tek bir sözcük yazın, örneğin: vlc"
+        exit 1
+    fi
+    bildir "\"$ad\" aranıyor, birkaç saniye sürebilir..."
+    # yay iki satır basar: "N depo/ad sürüm ..." ve girintili açıklama. Resmî depo sonuçları önce listelenir.
+    resmi=(); resmi_p=(); aur=(); aur_p=(); paket=""
+    while IFS= read -r satir; do
+        if [[ "$satir" =~ ^([0-9]+\ )?([a-z0-9-]+)/([A-Za-z0-9@_+][A-Za-z0-9@._+-]*)\ (.*)$ ]]; then
+            depo="${BASH_REMATCH[2]}"; isim="${BASH_REMATCH[3]}"; paket="$depo/$isim"
+            kurulu=""; [[ "${BASH_REMATCH[4]}" != *"(Installed"* ]] || kurulu="[kurulu] "
+        elif [[ -n "$paket" ]]; then
+            aciklama="${satir#"${satir%%[![:space:]]*}"}"
+            if [[ "$depo" == aur ]]; then
+                aur+=("$(dol "kullanıcı (AUR)" 16) │ $(dol "$isim" 24) │ $kurulu$aciklama"); aur_p+=("$paket")
+            else
+                resmi+=("$(dol "resmî" 16) │ $(dol "$isim" 24) │ $kurulu$aciklama"); resmi_p+=("$paket")
+            fi
+            paket=""
+        fi
+    done < <(yay -Ss --topdown --color never -- "$ad" 2>/dev/null </dev/null || true)
+    sonuc=("${resmi[@]}" "${aur[@]}"); paketler=("${resmi_p[@]}" "${aur_p[@]}")
+    if (( ${#sonuc[@]} == 0 )); then
+        bildir "\"$ad\" için sonuç bulunamadı. İnternet bağlantınızı denetleyin ya da başka bir sözcük deneyin."
+        exit 0
+    fi
+    secim="$(printf '%s\n' "${sonuc[@]}" | "${FUZZEL[@]}" --dmenu --width 92 --lines 20 --prompt 'Kurulacak programı seçin (Esc: vazgeç): ')" || exit 0
+    for i in "${!sonuc[@]}"; do
+        if [[ "${sonuc[$i]}" == "$secim" ]]; then
+            baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Program kur: ${paketler[$i]}" -- "$SELF" --kur "${paketler[$i]}"
+            break
+        fi
+    done
+    exit 0
+    ;;
+--kur)
+    paket="${2:-}"
+    if [[ ! "$paket" =~ ^[a-z0-9-]+/[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$ ]]; then
+        echo "Geçersiz paket: $paket"
         enter_bekle
         exit 1
     fi
@@ -70,14 +117,27 @@ case "${1:-}" in
         enter_bekle
         exit 1
     fi
-    echo "\"$ad\" aranıyor. Sonuçlar numaralı listelenir; en uygun olanlar en alttadır."
-    echo "Kurmak istediğiniz programın numarasını yazıp Enter'a basın. Vazgeçmek için boş Enter."
+    echo "Kurulacak program: ${paket#*/}"
     echo
-    echo "\"aur/\" ile başlayanlar kullanıcıların hazırladığı paketlerdir; Arch ekibi denetlemez."
-    echo "Emin değilseniz \"extra/\" ya da \"core/\" ile başlayanı seçin."
+    if [[ "$paket" == aur/* ]]; then
+        echo "Dikkat: bu paketi bir kullanıcı hazırladı (AUR); Arch ekibi denetlemez."
+        echo "Tanımadığınız paketleri kurmayın. Aynı program resmî depoda varsa onu seçin."
+    else
+        echo "Bu program Arch Linux'un resmî deposundan gelir."
+    fi
     echo
-    # Ad yukarıda doğrulandı ve '-' ile başlayamaz; yay onu yalnızca arama sözcüğü olarak görür.
-    yay "$ad" || echo "Kurulum yapılmadı ya da hata ile bitti."
+    printf 'Kurulsun mu? Evet için e yazıp Enter, vazgeçmek için yalnızca Enter: '
+    read -r cevap || cevap=""
+    case "$cevap" in
+        e|E|y|Y)
+            echo
+            echo "Parolanız sorulabilir (yazarken görünmez). \"[Y/n]\" sorularında Enter \"evet\" demektir."
+            echo
+            if yay -S "$paket"; then echo; echo "Bitti. Programı Super+D ile açabilirsiniz."
+            else echo; echo "Kurulum tamamlanmadı."; fi
+            ;;
+        *) echo "Vazgeçildi; hiçbir şey kurulmadı." ;;
+    esac
     enter_bekle
     exit 0
     ;;
@@ -156,9 +216,9 @@ case "$eylem" in
     ses)           baslat pavucontrol ;;
     ekrangoruntusu) baslat sh -c 'grim -g "$(slurp)" - | wl-copy -t image/png' ;;
     ara)
-        ad="$(printf '' | "${FUZZEL[@]}" --dmenu --lines 0 --width 60 --prompt 'Program adı yazın, Enter: ')" || exit 0
+        ad="$(printf '' | "${FUZZEL[@]}" --dmenu --lines 0 --width 60 --prompt 'Program adı (örneğin vlc), Enter: ')" || exit 0
         if [[ -z "$ad" ]]; then exit 0; fi
-        baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Program ara: $ad" -- "$SELF" --ara "$ad"
+        exec "$SELF" --ara "$ad"
         ;;
     guncelle)
         baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Sistemi güncelle" -- "$SELF" --guncelle

@@ -22,21 +22,21 @@
         "disable-scroll": true,
         "all-outputs": false,
         "format": "{name} {windows}",
-        "format-window-separator": "  ",
+        "format-window-separator": " ",
         "persistent-workspaces": {
             "1": [],
             "2": [],
             "3": []
         },
-        "window-rewrite-default": "\uf2d0 {name}",
+        "window-rewrite-default": "\uf2d0",
         "window-rewrite": {
-            "class<foot>": "\uf120 Terminal",
-            "class<firefox>": "\uf269 İnternet",
-            "class<thunar>": "\uf07c Dosyalar",
-            "class<btrfs-assistant>": "\uf0c7 Yedek",
-            "class<pavucontrol>": "\uf028 Ses",
-            "class<tilos-hosgeldin>": "\uf19d Tur",
-            "class<tilos-pencere>": "\uf120 Pencere"
+            "class<foot>": "\uf120",
+            "class<firefox>": "\uf269",
+            "class<thunar>": "\uf07c",
+            "class<btrfs-assistant>": "\uf0c7",
+            "class<pavucontrol>": "\uf028",
+            "class<tilos-hosgeldin>": "\uf19d",
+            "class<tilos-pencere>": "\uf120"
         }
     },
     "sway/mode": {

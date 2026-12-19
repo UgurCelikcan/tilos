@@ -8,7 +8,7 @@ pkgdesc='TILOS masaüstü: konsoldan açılan Sway (Wayland) ortamı, TILOS men�
 arch=('any')
 url=''
 license=('GPL-3.0-or-later')
-depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' 'libnotify' 'autotiling'
+depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' 'libnotify' 'gnome-themes-extra' 'xdg-user-dirs' 'autotiling'
          'xorg-xwayland' 'thunar' 'firefox' 'grim' 'slurp' 'wl-clipboard' 'brightnessctl'
          'pipewire' 'pipewire-pulse' 'wireplumber' 'pavucontrol'
          'xdg-desktop-portal-wlr' 'xdg-desktop-portal-gtk' 'polkit-gnome'

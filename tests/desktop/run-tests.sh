@@ -550,6 +550,31 @@ for inj in "-Rns foo" "a; touch X"; do
     end
 done
 
+# Arama sonuçları: resmî depo önce gelir, seçilen paket depo adıyla kurma penceresine gider; onaysız kurulum olmaz.
+begin "menu-ara-resmi-once-ve-secim"
+setup_stubs
+mkfuzzel
+cat > "$TW/bin/yay" <<'YAYEOF'
+#!/usr/bin/env bash
+printf '%s\n' '1 aur/vlc-git 4.0-1 (+10 0.10)' '    Gelistirme surumu' '2 extra/vlc 3.0-1 (10 MiB 60 MiB) (Installed)' '    Medya oynatici'
+YAYEOF
+chmod +x "$TW/bin/yay"
+printf '%s\n' 'resmî' > "$TW/fz-pick"
+trun tilos-menu --ara vlc
+want_rc 0
+sleep 1   # pencere arka planda açılır
+head -n 1 "$TW/fz-in-1" | grep -q 'resmî.*vlc.*\[kurulu\] Medya oynatici' || { echo "FAIL ${AD}: resmî sonuç ilk sırada değil"; fail=1; }
+if command -v setsid >/dev/null && ! grep -q '^foot .*--kur extra/vlc$' "$LOGF"; then echo "FAIL ${AD}: kurma penceresi doğru paketle açılmadı"; fail=1; fi
+end
+
+begin "menu-kur-onaysiz-kurmaz"
+for ad in extra/vlc aur/vlc-git "-Rns foo" "extra/-x" "a;b/c"; do
+    setup_stubs
+    trun tilos-menu --kur "$ad"
+    if (( $(calls) != 0 )); then echo "FAIL ${AD}: onaysız çağrı ($ad): $(head -1 "$LOGF")"; fail=1; fi
+done
+end
+
 # Karşılama turu: --metin bütün sayfaları basar; her sayfada çıkış tuşları yazılı.
 begin "hosgeldin-metin-tum-sayfalar"
 setup_stubs
@@ -691,7 +716,7 @@ end
 # ---- Yeni betiklerin kullandığı programlar paket eşlemesinde ve depends'te ----
 begin "yeni-programlar-paketlerde"
 declare -A PKG2=(
-    [fuzzel]=fuzzel [foot]=foot [notify-send]=libnotify [less]=less [swaymsg]=sway
+    [fuzzel]=fuzzel [foot]=foot [notify-send]=libnotify [xdg-user-dir]=xdg-user-dirs [less]=less [swaymsg]=sway
     [swaylock]=swaylock [systemctl]=systemd [pkexec]=polkit [pacman]=pacman
     [sudo]=sudo [wpctl]=wireplumber [grim]=grim [slurp]=slurp [wl-copy]=wl-clipboard
     [firefox]=firefox [thunar]=thunar [brightnessctl]=brightnessctl

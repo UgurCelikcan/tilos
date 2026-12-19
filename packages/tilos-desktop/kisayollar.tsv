@@ -18,7 +18,7 @@ Pencereler	Super+R	Pencere boyutunu ok tuşlarıyla değiştir	mode "Boyutlandı
 Pencereler	Super+Shift+C	Ayarları yeniden yükle	reload
 Ekranlar	Super+1 … Super+9	Ekrana geç	-
 Ekranlar	Super+Shift+1 … 9	Pencereyi başka ekrana taşı	-
-Ekran görüntüsü	Print	Tüm ekranı ~/Resimler klasörüne kaydet	-
+Ekran görüntüsü	Print	Tüm ekranı Resimler (Pictures) klasörüne kaydet	-
 Ekran görüntüsü	Shift+Print	Bölge seç, panoya kopyala	-
 Ses ve parlaklık	Ses tuşları	Sesi artır / azalt	-
 Ses ve parlaklık	Sessiz tuşu	Sesi kapat / aç	-

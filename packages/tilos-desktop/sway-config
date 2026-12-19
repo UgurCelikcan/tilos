@@ -118,8 +118,8 @@ bindcode $mod+Shift+17 move container to workspace number 8
 bindcode $mod+Shift+18 move container to workspace number 9
 
 # ---- Ekran görüntüsü ----
-# Print: tüm ekran ~/Resimler klasörüne kaydedilir. Shift+Print: alan seçilir, panoya kopyalanır.
-bindsym Print exec sh -c 'mkdir -p "$HOME/Resimler" && grim "$HOME/Resimler/ekran-$(date +%Y%m%d-%H%M%S).png"'
+# Print: tüm ekran Resimler klasörüne (İngilizce sistemde Pictures) kaydedilir. Shift+Print: alan seçilir, panoya kopyalanır.
+bindsym Print exec tilos-menu --ekran
 bindsym Shift+Print exec sh -c 'grim -g "$(slurp)" - | wl-copy -t image/png'
 
 # ---- Ses ve parlaklık (tuşlar kilitliyken de çalışır) ----
