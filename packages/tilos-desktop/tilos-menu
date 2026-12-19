@@ -6,7 +6,7 @@
 # Kullanım:
 #   tilos-menu                 menüyü açar
 #   tilos-menu --bekle KOMUT   KOMUTU çalıştırır, bitince Enter bekler (menünün içinden açılır)
-#   tilos-menu --ara AD        yay ile paketi arar, onay sorup kurar (pencere içinde çalışır)
+#   tilos-menu --ara AD        yay ile arar, numarası seçilen programı kurar (pencere içinde çalışır)
 #   tilos-menu --guncelle      sistemi günceller, bitince Enter bekler (pencere içinde çalışır)
 set -euo pipefail
 export LC_ALL=C.UTF-8 2>/dev/null || true
@@ -70,19 +70,14 @@ case "${1:-}" in
         enter_bekle
         exit 1
     fi
-    echo "\"$ad\" için sonuçlar aranıyor..."
+    echo "\"$ad\" aranıyor. Sonuçlar numaralı listelenir; en uygun olanlar en alttadır."
+    echo "Kurmak istediğiniz programın numarasını yazıp Enter'a basın. Vazgeçmek için boş Enter."
     echo
-    yay -Ss -- "$ad" 2>/dev/null | head -n 40 || echo "Sonuç bulunamadı."
+    echo "\"aur/\" ile başlayanlar kullanıcıların hazırladığı paketlerdir; Arch ekibi denetlemez."
+    echo "Emin değilseniz \"extra/\" ya da \"core/\" ile başlayanı seçin."
     echo
-    printf 'Bu programı kurmak ister misiniz? [e/H] '
-    read -r cevap || cevap=""
-    case "$cevap" in
-        e|E|y|Y)
-            echo "Kuruluyor: $ad"
-            yay -S "$ad" || echo "Kurulum hata ile bitti."
-            ;;
-        *) echo "Kurulum yapılmadı." ;;
-    esac
+    # Ad yukarıda doğrulandı ve '-' ile başlayamaz; yay onu yalnızca arama sözcüğü olarak görür.
+    yay "$ad" || echo "Kurulum yapılmadı ya da hata ile bitti."
     enter_bekle
     exit 0
     ;;
@@ -141,7 +136,7 @@ for i in "${!girdiler[@]}"; do
     eylemler+=("$eylem")
 done
 
-secim="$(printf '%s\n' "${satirlar[@]}" | "${FUZZEL[@]}" --dmenu --width 60 --lines 14 --prompt 'Ne yapmak istersiniz? ')" || exit 0
+secim="$(printf '%s\n' "${satirlar[@]}" | "${FUZZEL[@]}" --dmenu --width 60 --lines "${#satirlar[@]}" --prompt 'Ne yapmak istersiniz? ')" || exit 0
 
 eylem=""
 for i in "${!satirlar[@]}"; do

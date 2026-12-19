@@ -33,4 +33,4 @@ Sway açıkken Ctrl+Alt+F2 ile yazı konsoluna geçebilirsiniz; masaüstü oturu
 Super+Boşluk menüsündeki "Sistemi güncelle" programları ve sistemi birlikte günceller.
 Super+Boşluk menüsündeki "Program ara ve kur" ile yeni program arayıp kurabilirsiniz.
 Super+Boşluk menüsündeki "Ekran kartı sürücüsü" ekran kartınıza uygun sürücüyü önerir.
-Super+Boşluk menüsündeki "Tanıtım turu" bu turu yeniden açar.
+Super+Boşluk menüsündeki "Tanıtım turu" ilk açılışta gördüğünüz turu yeniden açar.
