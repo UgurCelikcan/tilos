@@ -21,7 +21,7 @@ PENCERELER
 
 OTURUM
   Super+Escape         ekranı kilitle
-  Super+Shift+E        oturumu kapat (onay ister)
+  Super+Shift+E       oturum menüsü: kilitle, çık, yeniden başlat, kapat
   Çıkınca konsola dönülür.
 
 EKRAN GÖRÜNTÜSÜ

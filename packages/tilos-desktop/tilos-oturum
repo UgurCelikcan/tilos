@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# tilos-oturum: klavyeyle kullanılan oturum menüsü (Super+Shift+E). Ok tuşları veya yazarak seçin,
+# Enter ile onaylayın; Escape vazgeçer. İlk seçenek Vazgeç'tir: yanlışlıkla Enter bir şey kapatmaz.
+set -euo pipefail
+
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+
+secim="$(printf '%s\n' 'Vazgeç' 'Ekranı kilitle' 'Oturumu kapat (konsola dön)' 'Yeniden başlat' 'Bilgisayarı kapat' \
+    | fuzzel --config "$SHARE/fuzzel/fuzzel.ini" --dmenu --lines 5 --prompt 'Oturum: ')" || exit 0
+
+case "$secim" in
+    'Ekranı kilitle') exec swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock ;;
+    'Oturumu kapat (konsola dön)') exec swaymsg exit ;;
+    'Yeniden başlat') exec systemctl reboot ;;
+    'Bilgisayarı kapat') exec systemctl poweroff ;;
+    *) exit 0 ;;
+esac

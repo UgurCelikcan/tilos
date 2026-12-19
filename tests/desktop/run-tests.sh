@@ -229,7 +229,7 @@ end
 # Yapılandırmada çalıştırılan her program bir pakete eşlenir; paket depends listesinde olmalı.
 # Taban paketler (bash, coreutils) her kurulumda vardır ve depends'te yazılmaz.
 declare -A PKG=(
-    [sway]=sway [swaymsg]=sway [swaynag]=sway [swaybg]=swaybg
+    [sway]=sway [swaymsg]=sway [swaynag]=sway [tilos-oturum]=sway [swaybg]=swaybg
     [swaylock]=swaylock [swayidle]=swayidle [foot]=foot [fuzzel]=fuzzel
     [waybar]=waybar [mako]=mako [firefox]=firefox [thunar]=thunar
     [pavucontrol]=pavucontrol [grim]=grim [slurp]=slurp [wl-copy]=wl-clipboard

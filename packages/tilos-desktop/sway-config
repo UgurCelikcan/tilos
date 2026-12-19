@@ -7,7 +7,7 @@
 set $mod Mod4
 set $term foot -c /usr/share/tilos-desktop/foot/foot.ini
 set $menu fuzzel --config /usr/share/tilos-desktop/fuzzel/fuzzel.ini
-set $kilit swaylock -f -c 1e2330
+set $kilit swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock
 
 font pango:JetBrainsMono Nerd Font 10
 default_border pixel 2
@@ -43,8 +43,8 @@ bindsym $mod+Shift+space floating toggle
 bindsym $mod+Escape exec $kilit
 # Super+Shift+C: yapılandırmayı yeniden yükler.
 bindsym $mod+Shift+c reload
-# Super+Shift+E: oturumu kapatmadan önce onay ister.
-bindsym $mod+Shift+e exec swaynag -t warning -m 'Oturum kapatılsın mı?' -B 'Evet, oturumu kapat' 'swaymsg exit'
+# Super+Shift+E: oturum menüsü (kilitle, çık, yeniden başlat, kapat); klavyeyle seçilir.
+bindsym $mod+Shift+e exec tilos-oturum
 
 # Odak: ok tuşları veya h/j/k/l. Shift ile pencereyi taşır.
 bindsym $mod+Left  focus left
@@ -115,7 +115,7 @@ exec mako --config /usr/share/tilos-desktop/mako/config
 # Yönetici (sudo yerine) parola istemi: btrfs-assistant gibi uygulamalar pkexec ile bunu kullanır.
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 # 10 dakika işlemsizlikte kilitle, 15 dakikada ekranı kapat; uyku öncesi kilitle.
-exec swayidle -w timeout 600 'swaylock -f -c 1e2330' timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 1e2330'
+exec swayidle -w timeout 600 'swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock' timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock'
 # Ortam değişkenleri (WAYLAND_DISPLAY, XKB_DEFAULT_*) systemd ve dbus'a aktarılır; yeni uygulamalar bunları görür.
 exec dbus-update-activation-environment --systemd --all
 

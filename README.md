@@ -322,10 +322,13 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 ### tilos-desktop
 
+![TILOS masaüstü: iki terminal arasında dosya yöneticisi, üstte durum çubuğu](assets/screenshots/masaustu.png)
+*Terminalde çalışırken yan yana açılan pencereler (Hyper-V, Secure Boot açık).*
+
 Sway (Wayland kutucuk yöneticisi) ile konsolda çalışırken açılan bir masaüstü ortamı. Konsoldan çalışmaya devam
 edersiniz: tty1'de giriş yapınca Sway açılır, tarayıcı, dosya yöneticisi ve ses ayarı gibi grafik uygulamalar Sway içinde
 ayrı pencerelerde açılır. Sway içindeki terminalde `firefox &` yazarak da uygulama açabilirsiniz. Sway kapanınca ya da
-çökünce konsola dönülür. **Bu bölüm henüz test edilmedi:** paket derlenmedi ve Sway bir sanal makinede açılmadı.
+çökünce konsola dönülür. Hyper-V'de Secure Boot açıkken test edildi (yazılım çizimiyle); gerçek ekran kartlarında ve NVIDIA ile denenmedi.
 
 Paketler: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire ve WirePlumber, grim, slurp,
 wl-clipboard, brightnessctl, xdg-desktop-portal-wlr ve -gtk, polkit-gnome, xorg-xwayland, Noto yazı tipleri, dbus, less.
@@ -335,7 +338,7 @@ Paketler resmî depodandır ve kurulum sırasında indirilir; canlı ISO'nun pak
 - `tilos-masaustu --dry-run`: klavye düzenini, render modunu, yapılandırma dosyasını ve çalıştırılacak komutu gösterir;
   hiçbir şey başlatmaz.
 - Günlük: `~/.local/state/tilos/sway.log`. Sway hata ile kapanırsa konsolda bu yol gösterilir.
-- Konsola dönmek için `Super+Shift+E`. Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir; tty2-6 düz konsol olarak kalır.
+- Konsola dönmek için `Super+Shift+E` ile oturum menüsünden "Oturumu kapat" seçin. Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir; tty2-6 düz konsol olarak kalır.
 - Otomatik başlatmayı kapatmak için: `touch ~/.config/tilos/konsol`.
 
 Kısayollar (Super = Windows tuşu):
@@ -351,7 +354,7 @@ Kısayollar (Super = Windows tuşu):
 | `Super+Ok tuşları`, `Super+h/j/k/l` | odağı değiştir; `Shift` ile pencereyi taşı |
 | `Super+1`...`Super+9` | çalışma alanına geç; `Shift` ile pencereyi taşı |
 | `Super+Escape` | ekranı kilitle |
-| `Super+Shift+E` | oturumu kapat (onay ister); `Super+Shift+C` yapılandırmayı yeniden yükler |
+| `Super+Shift+E` | oturum menüsü: kilitle, çık, yeniden başlat, kapat; `Super+Shift+C` yapılandırmayı yeniden yükler |
 | `Print` / `Shift+Print` | tüm ekran (`~/Resimler`) / alan seç ve panoya kopyala |
 | ses ve parlaklık tuşları | ses, sessiz, mikrofon ve parlaklık |
 
@@ -684,14 +687,17 @@ zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fast
 
 ### tilos-desktop
 
-A desktop environment based on Sway (a Wayland tiling window manager) that starts from the console. You keep working in the CLI: logging in on tty1 starts Sway, and graphical applications (browser, file manager, audio settings) open in their own windows inside Sway. You can also open applications from the terminal inside Sway, for example by typing `firefox &`. Leaving or crashing Sway returns you to the console. **This section has not been tested yet:** the package has not been built and Sway has not been started in a virtual machine.
+![TILOS desktop: file manager between two terminals, status bar on top](assets/screenshots/masaustu.png)
+*Windows opened side by side while working in the terminal (Hyper-V, Secure Boot on).*
+
+A desktop environment based on Sway (a Wayland tiling window manager) that starts from the console. You keep working in the CLI: logging in on tty1 starts Sway, and graphical applications (browser, file manager, audio settings) open in their own windows inside Sway. You can also open applications from the terminal inside Sway, for example by typing `firefox &`. Leaving or crashing Sway returns you to the console. Tested in Hyper-V with Secure Boot on (software rendering); not tested on real graphics cards or with NVIDIA.
 
 Packages: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire and WirePlumber, grim, slurp, wl-clipboard, brightnessctl, xdg-desktop-portal-wlr and -gtk, polkit-gnome, xorg-xwayland, Noto fonts, dbus, less. The packages come from the official repositories and are downloaded during installation; they are not in the live ISO's package list.
 
 - `tilos-masaustu`: starts Sway. It refuses to run inside a graphical session or as root.
 - `tilos-masaustu --dry-run`: shows the keyboard layout, the renderer, the configuration file and the command it would run; it starts nothing.
 - Log: `~/.local/state/tilos/sway.log`. If Sway exits with an error, the console shows this path.
-- To return to the console, press `Super+Shift+E`. While Sway runs, `Ctrl+Alt+F2` switches to tty2; tty2-6 remain plain consoles.
+- To return to the console, press `Super+Shift+E` and choose "Oturumu kapat" (log out) in the session menu. While Sway runs, `Ctrl+Alt+F2` switches to tty2; tty2-6 remain plain consoles.
 - To turn off the automatic start: `touch ~/.config/tilos/konsol`.
 
 Shortcuts (Super = Windows key):
@@ -707,7 +713,7 @@ Shortcuts (Super = Windows key):
 | `Super+arrow keys`, `Super+h/j/k/l` | change focus; add `Shift` to move the window |
 | `Super+1`...`Super+9` | switch workspace; add `Shift` to move the window |
 | `Super+Escape` | lock the screen |
-| `Super+Shift+E` | exit the session (asks for confirmation); `Super+Shift+C` reloads the configuration |
+| `Super+Shift+E` | session menu: lock, log out, restart, shut down; `Super+Shift+C` reloads the configuration |
 | `Print` / `Shift+Print` | whole screen (`~/Resimler`) / select an area and copy it to the clipboard |
 | volume and brightness keys | volume, mute, microphone and brightness |
 

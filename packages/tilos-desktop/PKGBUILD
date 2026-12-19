@@ -14,14 +14,15 @@ depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' '
          'xdg-desktop-portal-wlr' 'xdg-desktop-portal-gtk' 'polkit-gnome'
          'noto-fonts' 'noto-fonts-emoji' 'dbus' 'less')
 source=(
-    'tilos-masaustu' 'sway-config' 'foot.ini' 'fuzzel.ini' 'mako-config'
+    'tilos-masaustu' 'tilos-oturum' 'sway-config' 'foot.ini' 'fuzzel.ini' 'mako-config'
     'waybar-config' 'waybar-style.css' 'kisayollar.txt'
 )
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
     local share="${pkgdir}/usr/share/tilos-desktop"
     install -Dm755 "${srcdir}/tilos-masaustu" "${pkgdir}/usr/bin/tilos-masaustu"
+    install -Dm755 "${srcdir}/tilos-oturum" "${pkgdir}/usr/bin/tilos-oturum"
     install -Dm644 "${srcdir}/sway-config" "${share}/sway/config"
     install -Dm644 "${srcdir}/foot.ini" "${share}/foot/foot.ini"
     install -Dm644 "${srcdir}/fuzzel.ini" "${share}/fuzzel/fuzzel.ini"
