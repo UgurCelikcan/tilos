@@ -1,0 +1,18 @@
+# TILOS masaüstü: mako bildirimleri. Renkler konsol paletinden (tilos-shell/tty-palette) alınır.
+# Sway bu dosyayı --config ile açıkça verir.
+
+font=JetBrainsMono Nerd Font 10
+anchor=top-right
+width=360
+margin=12
+padding=10
+border-size=2
+border-radius=0
+border-color=#61AFEF
+background-color=#1E2330
+text-color=#ABB2BF
+default-timeout=6000
+
+[urgency=critical]
+border-color=#E06C75
+default-timeout=0

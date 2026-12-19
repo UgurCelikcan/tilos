@@ -1,0 +1,37 @@
+TILOS masaüstü kısayolları (Super = Windows tuşu)
+
+UYGULAMALAR
+  Super+Enter          terminal aç (foot)
+  Super+D              uygulama başlatıcı (fuzzel); yazın, Enter ile açın
+  Super+B              web tarayıcı (Firefox)
+  Super+E              dosya yöneticisi (Thunar)
+  Super+F1             bu kısayol listesi (q ile kapatın)
+
+PENCERELER
+  Super+Q              aktif pencereyi kapat
+  Super+F              tam ekran aç/kapat
+  Super+Shift+Boşluk   pencereyi yüzer hale getir / geri al
+  Super+Ok tuşları     odağı değiştir (veya Super+h/j/k/l)
+  Super+Shift+Ok       pencereyi taşı (veya Super+Shift+h/j/k/l)
+  Super+Shift+C        yapılandırmayı yeniden yükle
+
+ÇALIŞMA ALANLARI
+  Super+1 ... Super+9          çalışma alanına geç
+  Super+Shift+1 ... Super+Shift+9   pencereyi çalışma alanına taşı
+
+OTURUM
+  Super+Escape         ekranı kilitle
+  Super+Shift+E        oturumu kapat (onay ister)
+  Çıkınca konsola dönülür.
+
+EKRAN GÖRÜNTÜSÜ
+  Print                tüm ekran, ~/Resimler klasörüne kaydedilir
+  Shift+Print          alan seç, panoya kopyala
+
+SES VE PARLAKLIK
+  Ses artır / azalt / sessiz     ses tuşları (wpctl)
+  Mikrofon sessiz                mikrofon tuşu
+  Parlaklık artır / azalt        parlaklık tuşları (brightnessctl)
+
+Kendi kısayollarınız: ~/.config/tilos/sway.d/*.conf dosyasına yazın.
+Konsola dönmek için Super+Shift+E kullanın. Sway açıkken başka bir konsola geçmek için Ctrl+Alt+F2 (tty2).

@@ -1,0 +1,82 @@
+/* TILOS masaüstü: waybar stili. Renkler konsol paletinden alınır (tilos-shell/tty-palette). */
+
+* {
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 13px;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+
+window#waybar {
+    background-color: #1E2330;
+    color: #ABB2BF;
+}
+
+#workspaces button {
+    padding: 0 8px;
+    color: #5C6370;
+    background-color: transparent;
+}
+
+#workspaces button.focused {
+    color: #61AFEF;
+    border-bottom: 2px solid #61AFEF;
+}
+
+#workspaces button.urgent {
+    color: #E06C75;
+}
+
+#mode {
+    color: #E5C07B;
+    padding: 0 8px;
+}
+
+#window {
+    color: #E6E9EF;
+}
+
+#custom-kisayol {
+    color: #56B6C2;
+    padding: 0 8px;
+}
+
+#pulseaudio,
+#network,
+#battery,
+#clock {
+    padding: 0 8px;
+}
+
+#pulseaudio {
+    color: #98C379;
+}
+
+#pulseaudio.muted {
+    color: #5C6370;
+}
+
+#network {
+    color: #61AFEF;
+}
+
+#network.disconnected {
+    color: #E06C75;
+}
+
+#battery {
+    color: #98C379;
+}
+
+#battery.warning:not(.charging) {
+    color: #E5C07B;
+}
+
+#battery.critical:not(.charging) {
+    color: #E06C75;
+}
+
+#clock {
+    color: #C678DD;
+}

@@ -1,0 +1,124 @@
+# TILOS masaüstü: Sway yapılandırması.
+# Bu dosya yalnızca ~/.config/sway/config yoksa kullanılır. Kendi değişiklikleriniz için
+# ~/.config/tilos/sway.d/*.conf dosyalarını kullanın; bu dosyalar en sonda okunur.
+# Klavye düzeni tilos-masaustu tarafından ortamdan (XKB_DEFAULT_*) alınır; burada xkb_layout yazılmaz.
+
+# ---- Değişkenler ----
+set $mod Mod4
+set $term foot -c /usr/share/tilos-desktop/foot/foot.ini
+set $menu fuzzel --config /usr/share/tilos-desktop/fuzzel/fuzzel.ini
+set $kilit swaylock -f -c 1e2330
+
+font pango:JetBrainsMono Nerd Font 10
+default_border pixel 2
+hide_edge_borders smart
+
+# Arka plan: düz koyu renk (swaybg bunu çizer).
+output * bg #1E2330 solid_color
+
+# Pencere kenarlıkları: odak mavisi (konsol paletindeki 4. renk).
+client.focused          #61AFEF #61AFEF #1E2330 #61AFEF #61AFEF
+client.focused_inactive #3E4451 #3E4451 #ABB2BF #3E4451 #3E4451
+client.unfocused        #282C34 #282C34 #ABB2BF #282C34 #282C34
+client.urgent           #E06C75 #E06C75 #1E2330 #E06C75 #E06C75
+
+# ---- Uygulamalar ----
+# Super+Enter: terminal (yeni pencere). Konsolun renk paleti kullanılır.
+bindsym $mod+Return exec $term
+# Super+D: uygulama başlatıcı (yazarak arayın, Enter ile açın).
+bindsym $mod+d exec $menu
+# Super+B: web tarayıcı. Super+E: dosya yöneticisi.
+bindsym $mod+b exec firefox
+bindsym $mod+e exec thunar
+# Super+F1: kısayol listesi, yüzen bir terminalde açılır (q ile kapanır).
+bindsym $mod+F1 exec $term --app-id=tilos-yardim -T "TILOS kısayolları" less -R /usr/share/tilos-desktop/kisayollar.txt
+
+# ---- Pencere yönetimi ----
+# Super+Q: aktif pencereyi kapatır.
+bindsym $mod+q kill
+# Super+F: tam ekran. Super+Shift+Boşluk: yüzen pencere aç/kapat.
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+# Super+Escape: ekranı kilitler (Super+L odak sağa için kullanıldığından).
+bindsym $mod+Escape exec $kilit
+# Super+Shift+C: yapılandırmayı yeniden yükler.
+bindsym $mod+Shift+c reload
+# Super+Shift+E: oturumu kapatmadan önce onay ister.
+bindsym $mod+Shift+e exec swaynag -t warning -m 'Oturum kapatılsın mı?' -B 'Evet, oturumu kapat' 'swaymsg exit'
+
+# Odak: ok tuşları veya h/j/k/l. Shift ile pencereyi taşır.
+bindsym $mod+Left  focus left
+bindsym $mod+Down  focus down
+bindsym $mod+Up    focus up
+bindsym $mod+Right focus right
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+
+bindsym $mod+Shift+Left  move left
+bindsym $mod+Shift+Down  move down
+bindsym $mod+Shift+Up    move up
+bindsym $mod+Shift+Right move right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+
+# ---- Çalışma alanları ----
+# Sayı tuşları bindcode ile bağlanır: tuş kodu düzene bağlı değildir. Türkçe Q'da 1-9 tuşları
+# aynı yerdedir, ama Shift ile basılınca farklı simge çıktığı için bindsym sayılarda çalışmaz.
+# Super+1..9: çalışma alanına geç. Super+Shift+1..9: pencereyi o çalışma alanına taşı.
+bindcode $mod+10 workspace number 1
+bindcode $mod+11 workspace number 2
+bindcode $mod+12 workspace number 3
+bindcode $mod+13 workspace number 4
+bindcode $mod+14 workspace number 5
+bindcode $mod+15 workspace number 6
+bindcode $mod+16 workspace number 7
+bindcode $mod+17 workspace number 8
+bindcode $mod+18 workspace number 9
+bindcode $mod+Shift+10 move container to workspace number 1
+bindcode $mod+Shift+11 move container to workspace number 2
+bindcode $mod+Shift+12 move container to workspace number 3
+bindcode $mod+Shift+13 move container to workspace number 4
+bindcode $mod+Shift+14 move container to workspace number 5
+bindcode $mod+Shift+15 move container to workspace number 6
+bindcode $mod+Shift+16 move container to workspace number 7
+bindcode $mod+Shift+17 move container to workspace number 8
+bindcode $mod+Shift+18 move container to workspace number 9
+
+# ---- Ekran görüntüsü ----
+# Print: tüm ekran ~/Resimler klasörüne kaydedilir. Shift+Print: alan seçilir, panoya kopyalanır.
+bindsym Print exec sh -c 'mkdir -p "$HOME/Resimler" && grim "$HOME/Resimler/ekran-$(date +%Y%m%d-%H%M%S).png"'
+bindsym Shift+Print exec sh -c 'grim -g "$(slurp)" - | wl-copy -t image/png'
+
+# ---- Ses ve parlaklık (tuşlar kilitliyken de çalışır) ----
+bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
+bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
+
+# ---- Pencere kuralları ----
+for_window [app_id="pavucontrol|org.pulseaudio.pavucontrol"] floating enable
+for_window [app_id="polkit-gnome-authentication-agent-1"] floating enable
+for_window [app_id="btrfs-assistant"] floating enable
+for_window [app_id="tilos-yardim"] floating enable, resize set 960 640, move position center
+
+# ---- Oturum başlangıcı ----
+# İlk çalışma alanında tek bir terminal açılır; diğer bileşenler arka planda çalışır.
+workspace number 1
+exec $term
+exec waybar -c /usr/share/tilos-desktop/waybar/config -s /usr/share/tilos-desktop/waybar/style.css
+exec mako --config /usr/share/tilos-desktop/mako/config
+# Yönetici (sudo yerine) parola istemi: btrfs-assistant gibi uygulamalar pkexec ile bunu kullanır.
+exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+# 10 dakika işlemsizlikte kilitle, 15 dakikada ekranı kapat; uyku öncesi kilitle.
+exec swayidle -w timeout 600 'swaylock -f -c 1e2330' timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 1e2330'
+# Ortam değişkenleri (WAYLAND_DISPLAY, XKB_DEFAULT_*) systemd ve dbus'a aktarılır; yeni uygulamalar bunları görür.
+exec dbus-update-activation-environment --systemd --all
+
+# ---- Kullanıcı ayarları (en sonda) ----
+include ~/.config/tilos/sway.d/*.conf

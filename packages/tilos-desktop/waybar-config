@@ -1,0 +1,51 @@
+// TILOS masaüstü: waybar üst çubuğu. Stil: waybar-style.css (aynı klasörde, /usr/share/tilos-desktop/waybar/).
+// Simgeler JetBrains Mono Nerd Font içindeki Font Awesome karakterleridir.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "spacing": 8,
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-center": ["sway/window"],
+    "modules-right": ["custom/kisayol", "pulseaudio", "network", "battery", "clock"],
+
+    "sway/workspaces": {
+        "disable-scroll": true,
+        "all-outputs": false,
+        "format": "{name}"
+    },
+    "sway/window": {
+        "max-length": 60
+    },
+    "custom/kisayol": {
+        "format": "Super+F1: kısayollar",
+        "tooltip": false
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "\uf6a9 kapalı",
+        "format-icons": ["\uf026", "\uf027", "\uf028"],
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "tooltip": false
+    },
+    "network": {
+        "format-wifi": "\uf1eb {essid}",
+        "format-ethernet": "\uf0ac {ipaddr}",
+        "format-disconnected": "\uf071 yok",
+        "tooltip": false
+    },
+    "battery": {
+        "format": "{icon} {capacity}%",
+        "format-charging": "\uf0e7 {capacity}%",
+        "format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+        "states": {
+            "warning": 30,
+            "critical": 15
+        }
+    },
+    "clock": {
+        "format": "\uf017 {:%H:%M  %d.%m.%Y}",
+        "tooltip": false
+    }
+}

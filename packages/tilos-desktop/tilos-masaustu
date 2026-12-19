@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# tilos-masaustu: Sway (Wayland kutucuk yöneticisi) oturumunu başlatır. Kullanıcı konsolda çalışmaya devam eder;
+# grafik uygulamaları Sway içinde ayrı pencerelerde açılır.
+#
+# Kullanım:
+#   tilos-masaustu             Sway'i başlatır (grafik oturumu dışında, root olmadan)
+#   tilos-masaustu --dry-run   ortamı ve çalıştırılacak komutu gösterir; hiçbir şey başlatmaz
+#
+# Yapılandırma: ~/.config/sway/config varsa o, yoksa /usr/share/tilos-desktop/sway/config kullanılır.
+# Günlük: ${XDG_STATE_HOME:-~/.local/state}/tilos/sway.log
+# Klavye düzeni /etc/vconsole.conf dosyasından okunur (ayrıştırılır, kaynak olarak çalıştırılmaz).
+# Test ortam değişkenleri: TILOS_MASAUSTU_VCONSOLE, TILOS_MASAUSTU_MODULES, TILOS_MASAUSTU_DRI_DIR,
+#   TILOS_MASAUSTU_UID, TILOS_MASAUSTU_SHARE.
+set -euo pipefail
+
+VCONSOLE="${TILOS_MASAUSTU_VCONSOLE:-/etc/vconsole.conf}"
+MODULES="${TILOS_MASAUSTU_MODULES:-/proc/modules}"
+DRI_DIR="${TILOS_MASAUSTU_DRI_DIR:-/dev/dri}"
+EUID_EFF="${TILOS_MASAUSTU_UID:-$EUID}"
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+
+dry=0
+say() { printf '%s\n' "$*"; }
+die() { printf 'tilos-masaustu: HATA: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+    cat <<'EOF'
+Kullanım: tilos-masaustu [--dry-run]
+  (seçenek yok)  Sway masaüstü oturumunu başlatır.
+  --dry-run      ortamı ve çalıştırılacak komutu gösterir; hiçbir şey başlatmaz.
+Kısayollar için Super+F1 tuşuna basın (Sway içinde).
+EOF
+}
+
+case "${1:-}" in
+    "") ;;
+    --dry-run) dry=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "bilinmeyen seçenek: $1 (yardım için --help)" ;;
+esac
+
+# Zaten bir grafik oturumu içindeyse yeni Sway başlatılmaz.
+if [[ -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ]]; then
+    die "zaten bir grafik oturumunda çalışıyorsunuz; tilos-masaustu yalnızca konsoldan başlatılır."
+fi
+(( EUID_EFF != 0 )) || die "root olarak çalıştırmayın; normal kullanıcı olarak giriş yapın."
+
+# vconsole.conf içinde bir anahtarın son değeri (tırnaklar kaldırılır). Dosya yoksa boş döner.
+vc_value() {
+    local key="$1" line val=""
+    [[ -r "$VCONSOLE" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ "$line" == "$key="* ]] || continue
+        val="${line#"$key="}"
+        val="${val#\"}"; val="${val%\"}"
+        val="${val#\'}"; val="${val%\'}"
+    done < "$VCONSOLE"
+    printf '%s' "$val"
+}
+
+# Klavye düzeni: XKBLAYOUT yoksa KEYMAP'e bakılır (ör. trq → tr).
+xkb_layout="$(vc_value XKBLAYOUT)"
+xkb_variant="$(vc_value XKBVARIANT)"
+xkb_model="$(vc_value XKBMODEL)"
+xkb_options="$(vc_value XKBOPTIONS)"
+if [[ -z "$xkb_layout" ]]; then
+    keymap="$(vc_value KEYMAP)"
+    if [[ "$keymap" == tr* ]]; then
+        xkb_layout="tr"
+    fi
+fi
+[[ -z "$xkb_layout" ]] || export XKB_DEFAULT_LAYOUT="$xkb_layout"
+[[ -z "$xkb_variant" ]] || export XKB_DEFAULT_VARIANT="$xkb_variant"
+[[ -z "$xkb_model" ]] || export XKB_DEFAULT_MODEL="$xkb_model"
+[[ -z "$xkb_options" ]] || export XKB_DEFAULT_OPTIONS="$xkb_options"
+
+sway_args=()
+
+# NVIDIA tescilli sürücüsü yüklüyse Sway'in desteklenmeyen GPU kipi açılır.
+if [[ -r "$MODULES" ]] && awk '$1 == "nvidia" { found = 1 } END { exit !found }' "$MODULES"; then
+    sway_args+=(--unsupported-gpu)
+    say "Uyarı: NVIDIA tescilli sürücüsü algılandı; Sway bu sürücüyü resmî olarak desteklemez, --unsupported-gpu ile başlatılıyor."
+fi
+
+# Render düğümü yoksa (sanal makine) yazılım çizimi kullanılır.
+if ! compgen -G "$DRI_DIR/renderD*" >/dev/null; then
+    export WLR_RENDERER=pixman
+    say "Grafik sürücüsü (render düğümü) bulunamadı; yazılım çizimi (pixman) kullanılıyor."
+fi
+
+export XDG_CURRENT_DESKTOP=sway
+
+if [[ -r "$HOME/.config/sway/config" ]]; then
+    cfg="$HOME/.config/sway/config"
+else
+    cfg="$SHARE/sway/config"
+fi
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/tilos"
+log="$state_dir/sway.log"
+
+if (( dry )); then
+    say "tilos-masaustu: deneme (--dry-run); hiçbir şey başlatılmadı."
+    say "  XKB_DEFAULT_LAYOUT=${XKB_DEFAULT_LAYOUT:-(tanımsız)}"
+    say "  XKB_DEFAULT_VARIANT=${XKB_DEFAULT_VARIANT:-(tanımsız)}"
+    say "  XKB_DEFAULT_MODEL=${XKB_DEFAULT_MODEL:-(tanımsız)}"
+    say "  XKB_DEFAULT_OPTIONS=${XKB_DEFAULT_OPTIONS:-(tanımsız)}"
+    say "  WLR_RENDERER=${WLR_RENDERER:-(tanımsız)}"
+    say "  XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"
+    say "  yapılandırma: $cfg"
+    say "  günlük: $log"
+    say "  \$ sway -c $cfg ${sway_args[*]+"${sway_args[*]}"}"
+    exit 0
+fi
+
+command -v sway >/dev/null 2>&1 || die "sway kurulu değil (tilos-desktop paketini kurun)."
+mkdir -p -- "$state_dir"
+
+rc=0
+sway -c "$cfg" ${sway_args[@]+"${sway_args[@]}"} >"$log" 2>&1 || rc=$?
+if (( rc != 0 )); then
+    printf 'tilos-masaustu: Sway hata koduyla kapandı (%d). Ayrıntı için günlüğe bakın: %s\n' "$rc" "$log" >&2
+fi
+exit "$rc"

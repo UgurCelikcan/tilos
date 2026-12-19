@@ -1,0 +1,32 @@
+# TILOS masaüstü: Sway (Wayland) ortamı, tilos-masaustu başlatıcısı ve yapılandırmalar.
+# Yerel [tilos] deposundadır; canlı ISO paket listesinde YOKTUR (ISO boyut sınırı). Kurulumda hedef sisteme
+# bağımlılıklarıyla birlikte indirilir. Bağımlılıklar yalnızca resmî depodan gelir (AUR yoktur).
+pkgname=tilos-desktop
+pkgver=1.0
+pkgrel=1
+pkgdesc='TILOS masaüstü: konsoldan açılan Sway (Wayland) ortamı, kısayollar ve uygulamalar'
+arch=('any')
+url=''
+license=('GPL-3.0-or-later')
+depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' 'xorg-xwayland'
+         'thunar' 'firefox' 'grim' 'slurp' 'wl-clipboard' 'brightnessctl'
+         'pipewire' 'pipewire-pulse' 'wireplumber' 'pavucontrol'
+         'xdg-desktop-portal-wlr' 'xdg-desktop-portal-gtk' 'polkit-gnome'
+         'noto-fonts' 'noto-fonts-emoji' 'dbus' 'less')
+source=(
+    'tilos-masaustu' 'sway-config' 'foot.ini' 'fuzzel.ini' 'mako-config'
+    'waybar-config' 'waybar-style.css' 'kisayollar.txt'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    local share="${pkgdir}/usr/share/tilos-desktop"
+    install -Dm755 "${srcdir}/tilos-masaustu" "${pkgdir}/usr/bin/tilos-masaustu"
+    install -Dm644 "${srcdir}/sway-config" "${share}/sway/config"
+    install -Dm644 "${srcdir}/foot.ini" "${share}/foot/foot.ini"
+    install -Dm644 "${srcdir}/fuzzel.ini" "${share}/fuzzel/fuzzel.ini"
+    install -Dm644 "${srcdir}/mako-config" "${share}/mako/config"
+    install -Dm644 "${srcdir}/waybar-config" "${share}/waybar/config"
+    install -Dm644 "${srcdir}/waybar-style.css" "${share}/waybar/style.css"
+    install -Dm644 "${srcdir}/kisayollar.txt" "${share}/kisayollar.txt"
+}
