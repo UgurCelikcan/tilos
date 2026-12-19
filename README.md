@@ -262,7 +262,7 @@ Kök dosya sistemi olarak **btrfs** seçmeniz önerilir: archinstall'ın disk me
   olarak bağlanır. archinstall `/.snapshots` dizinini `@` içinde iç içe oluşturduysa ve dizin boşsa otomatik taşınır; doluysa
   silinmez, bir uyarı verilir.
 - Zamanlayıcılar: `snapper-timeline` (saatlik 5, günlük 7 anlık görüntü), `snapper-cleanup` ve btrfs scrub
-  (`btrfs-scrub@-.timer`).
+  (`btrfs-scrub@-.timer`). Ayrı bir `/home` varsa snapper home yapılandırmasına da aynı sınırlar uygulanır.
 - `TILOS ilk kurulum` adlı ilk anlık görüntü.
 - `snap-pac`: her pacman işleminden önce ve sonra bir anlık görüntü.
 
@@ -279,8 +279,11 @@ Kullanım:
   bağlayıp `btrfs subvolume delete` kullanılır. Yalnızca `@snapshots` düzeninde çalışır. İşlemden sonra yeniden başlatın.
 
 Anlık görüntüler `/boot` (ESP) bölümünü kapsamaz. Geri alınan kökteki çekirdek, ESP'deki UKI'den eski olabilir. Bu durumda
-`tilos-btrfs-cekirdek.service` açılışta uyuşmazlığı algılar, UKI'yi kök sistemdeki çekirdekten `mkinitcpio -P` ile yeniden
-üretir (`99-tilos-sign` imzalar) ve bir kez daha yeniden başlatmanızı ister.
+açılıştan önce çalışan `tilos-btrfs-cekirdek.service` kök sistemin çekirdeğini `/boot`'a kopyalar, UKI'yi `mkinitcpio -P` ile
+yeniden üretir (`99-tilos-sign` imzalar), `tilos-sb-sync` ile ESP'yi eşitler ve sistemi bir kez kendiliğinden yeniden başlatır.
+Bunun mümkün olması için kurulumda `/etc/mkinitcpio.conf.d/tilos-btrfs.conf` ile ESP'nin vfat ve NLS modülleri UKI'ye gömülür.
+Aynı çekirdek için otomatik onarım ikinci kez denenmez (`/var/lib/tilos-btrfs/cekirdek-denendi` işareti); bu durumda el ile
+onarım gerekir.
 
 Önyükleme menüsünden bir anlık görüntüye doğrudan açılış desteklenmez: systemd-boot ve imzalı UKI kullanılır, grub-btrfs
 uygulanamaz. Geri alma için yukarıdaki komutu kullanın.
@@ -570,7 +573,7 @@ installs `snapper` and `snap-pac` during installation, and on first boot `tilos-
   `/.snapshots`. If archinstall created `/.snapshots` nested inside `@` and it is empty, it is moved automatically; if it holds
   snapshots, it is not deleted and a warning is shown.
 - Timers: `snapper-timeline` (5 hourly and 7 daily snapshots), `snapper-cleanup`, and the btrfs scrub
-  (`btrfs-scrub@-.timer`).
+  (`btrfs-scrub@-.timer`). If a separate `/home` exists, the same limits apply to the snapper home configuration.
 - A first snapshot named `TILOS ilk kurulum` (TILOS first install).
 - `snap-pac`: one snapshot before and one after every pacman transaction.
 
@@ -588,8 +591,10 @@ Usage:
   and run `btrfs subvolume delete`. It works only with the `@snapshots` layout. Reboot after the operation.
 
 Snapshots do not cover the `/boot` (ESP) partition. The kernel in a restored root can be older than the UKI on the ESP. In that case
-`tilos-btrfs-cekirdek.service` detects the mismatch at boot, rebuilds the UKI from the kernel in the root with `mkinitcpio -P`
-(`99-tilos-sign` signs it), and asks you to reboot once more.
+`tilos-btrfs-cekirdek.service`, which runs before login, copies the root's kernel to `/boot`, rebuilds the UKI with `mkinitcpio -P`
+(`99-tilos-sign` signs it), syncs the ESP with `tilos-sb-sync`, and reboots the system once by itself. So that this works, the
+installation writes `/etc/mkinitcpio.conf.d/tilos-btrfs.conf`, which embeds the ESP's vfat and NLS modules in the UKI. The automatic
+repair is not retried for the same kernel (marker `/var/lib/tilos-btrfs/cekirdek-denendi`); in that case a manual repair is needed.
 
 Booting a snapshot directly from the boot menu is not supported: systemd-boot and a signed UKI are used, and grub-btrfs does not
 apply. Use the command above to roll back.
