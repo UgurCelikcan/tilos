@@ -8,7 +8,7 @@ Hedef: canlı ISO ve kurulu sistem UEFI Secure Boot **açıkken** açılsın; ku
 TILOS resmî bir proje değildir. Arch Linux ile veya Arch Linux ekibiyle bir bağlantısı yoktur. Arch Linux'un
 archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
 
-**Durum (2026-12-18):**
+**Durum (2026-12-19):**
 
 - Canlı ISO, Secure Boot **açıkken** test edildi:
   - QEMU (OVMF) ve Windows Hyper-V'de (Generation 2, Secure Boot şablonu "Microsoft UEFI Certificate Authority"): anahtar
@@ -18,6 +18,8 @@ archiso profili (`releng`) ve paketleri üzerine yapılmış bir katmandır.
   - Kurulum tamamlandı. Kurulu disk, makinenin kendi anahtarı kaydedildikten sonra Secure Boot açıkken açıldı.
   - UKI, vmlinuz ve systemd-boot makinenin anahtarıyla imzalandı. `linux` paketi yeniden kurulunca yeni UKI otomatik
     imzalandı ve açıldı.
+- btrfs (Hyper-V, 2026-12-19): sıfırdan kurulum, otomatik anlık görüntüler, `tilos-btrfs --geri-al` ve çekirdek sürümü farklı bir
+  anlık görüntüye dönünce UKI'nin kendiliğinden onarılıp imzalanması Secure Boot açıkken test edildi.
 - Test edilmedi: gerçek donanım; NVIDIA tescilli sürücüsünün yüklenmesi; Windows yanında çift önyükleme; etkileşimli
   `kur` menüsünün kendisi (test aynı önayarı kullandı).
 
@@ -362,13 +364,14 @@ Goal: the live ISO and the installed system boot with UEFI Secure Boot **enabled
 
 TILOS is an unofficial project. It is not affiliated with Arch Linux or the Arch Linux team. It is a layer built on top of the Arch Linux archiso profile (`releng`) and its packages.
 
-**Status (2026-12-18):**
+**Status (2026-12-19):**
 
 - The live ISO was tested with Secure Boot **enabled**:
   - In QEMU (OVMF) and in Windows Hyper-V (Generation 2, Secure Boot template "Microsoft UEFI Certificate Authority"): without the key enrolled, shim rejects the image ("Verification failed: (0x1A) Security Violation"). After `EFI/ENROLL-KEY.cer` is enrolled, the live system boots and `mokutil --sb-state` prints "SecureBoot enabled".
 - Installation was tested in Hyper-V with archinstall using the TILOS preset (the test configuration was non-interactive):
   - The installation completed. The installed disk booted with Secure Boot enabled after the machine's own key was enrolled.
   - The UKI, vmlinuz and systemd-boot were signed with the machine's key. When the `linux` package was reinstalled, the new UKI was signed automatically and booted.
+- btrfs (Hyper-V, 2026-12-19): a clean installation, automatic snapshots, `tilos-btrfs --geri-al`, and the automatic repair and signing of the UKI after restoring a snapshot with a different kernel version were tested with Secure Boot on.
 - Not tested: real hardware; installing the proprietary NVIDIA driver; dual boot alongside Windows; the interactive `kur` menu itself (the test used the same preset).
 
 Screenshots were taken in a Hyper-V test VM (Generation 2, Secure Boot on). On real hardware the screens look the same, but colours and resolution may differ.
