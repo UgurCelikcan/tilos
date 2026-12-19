@@ -322,51 +322,85 @@ bir kez çalışır. `rm`, `cp` ve `mv` takma adlarla değiştirilmez.
 
 ### tilos-desktop
 
-![TILOS masaüstü: iki terminal arasında dosya yöneticisi, üstte durum çubuğu](assets/screenshots/masaustu.png)
-*Terminalde çalışırken yan yana açılan pencereler (Hyper-V, Secure Boot açık).*
+![TILOS masaüstü önceki sürümü: iki terminal arasında dosya yöneticisi, üstte durum çubuğu](assets/screenshots/masaustu.png)
+*Önceki sürümün ekran görüntüsü. Yeni görünüm henüz bu görselde değil.*
 
-Sway (Wayland kutucuk yöneticisi) ile konsolda çalışırken açılan bir masaüstü ortamı. Konsoldan çalışmaya devam
-edersiniz: tty1'de giriş yapınca Sway açılır, tarayıcı, dosya yöneticisi ve ses ayarı gibi grafik uygulamalar Sway içinde
-ayrı pencerelerde açılır. Sway içindeki terminalde `firefox &` yazarak da uygulama açabilirsiniz. Sway kapanınca ya da
-çökünce konsola dönülür. Hyper-V'de Secure Boot açıkken test edildi (yazılım çizimiyle); gerçek ekran kartlarında ve NVIDIA ile denenmedi.
+Sway (Wayland kutucuk yöneticisi) üzerine kurulu bir masaüstü. Konsoldan başlar ve Linux bilmeden de kullanılabilecek
+şekilde tasarlanmıştır: tur, menü ve kısayol listesi her şeyi açıklar. Konsolda çalışmaya devam edebilirsiniz; tarayıcı,
+dosya yöneticisi ya da ayarlar gibi grafik uygulamalar kendi pencerelerinde açılır.
 
-Paketler: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire ve WirePlumber, grim, slurp,
-wl-clipboard, brightnessctl, xdg-desktop-portal-wlr ve -gtk, polkit-gnome, xorg-xwayland, Noto yazı tipleri, dbus, less.
-Paketler resmî depodandır ve kurulum sırasında indirilir; canlı ISO'nun paket listesinde değildir.
+Görünüm [madic-creates/Sway-DE](https://github.com/madic-creates/Sway-DE) deposundan esinlenmiştir (MIT lisansı):
+kutulu ince çubuk, simgeli ekran numaraları, duvar kâğıdı ve kategorili kısayol listesi oradan geliyor. O depodan hiçbir
+dosya ya da görsel kopyalanmamıştır; TILOS'un dosyaları bu depoda yazılmıştır.
 
-- `tilos-masaustu`: Sway'i başlatır. Grafik oturumu içinde ya da root olarak çalıştırılmaz.
-- `tilos-masaustu --dry-run`: klavye düzenini, render modunu, yapılandırma dosyasını ve çalıştırılacak komutu gösterir;
-  hiçbir şey başlatmaz.
-- Günlük: `~/.local/state/tilos/sway.log`. Sway hata ile kapanırsa konsolda bu yol gösterilir.
-- Konsola dönmek için `Super+Shift+E` ile oturum menüsünden "Oturumu kapat" seçin. Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir; tty2-6 düz konsol olarak kalır.
-- Otomatik başlatmayı kapatmak için: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
+Paketler: sway, swaybg, swaylock, swayidle, foot, waybar, fuzzel, mako, libnotify, autotiling, Firefox, Thunar,
+pavucontrol, PipeWire ve WirePlumber, grim, slurp, wl-clipboard, brightnessctl, xdg-desktop-portal-wlr ve -gtk,
+polkit-gnome, xorg-xwayland, Noto yazı tipleri, dbus, less. Paketler resmî depodandır ve kurulum sırasında indirilir;
+canlı ISO'nun paket listesinde değildir.
 
-Kısayollar (Super = Windows tuşu):
+#### İlk girişte ne görürsünüz
+
+- **Karşılama turu**: ilk oturumda altı sayfalık bir tur açılır. `~/.config/tilos/hosgeldin-goruldu` dosyası oluşunca
+  bir daha açılmaz.
+- **Üst çubuk**: solda **TILOS** düğmesi (menüyü açar) ve ekranlar; ortada açık pencerenin adı; sağda Yardım ve İpucu
+  düğmeleri, ses, ağ, pil, saat, aktif pencereyi kapatma ve oturum menüsü (güç) düğmeleri.
+- **TILOS menüsü** (`Super+Boşluk`): uygulama açma, internet, dosyalar, terminal, Wi-Fi, ses, ekran görüntüsü, program
+  arama ve kurma, sistem güncelleme, yedekler, tur ve oturum işlemleri tek listededir. Yüklü olmayan programların
+  seçenekleri gösterilmez.
+- **Yardım** (`Super+F1`): kısayol listesi. Yazarak arayın; Enter ile seçtiğiniz işi yapar, Esc ile kapatırsınız.
+- **İpuçları**: oturum açılışında ve `Super+I` ile bildirim olarak gelir.
+
+#### En çok kullanılan kısayollar
+
+Super, klavyedeki Windows tuşudur.
 
 | Tuş | İşlev |
 |---|---|
-| `Super+Enter` | terminal (foot) |
-| `Super+D` | uygulama başlatıcı (fuzzel); yazıp Enter ile açın |
-| `Super+B` / `Super+E` | Firefox / Thunar |
-| `Super+F1` | kısayol listesi (`/usr/share/tilos-desktop/kisayollar.txt`) |
-| `Super+Q` / `Super+F` | pencereyi kapat / tam ekran |
-| `Super+Shift+Boşluk` | pencereyi yüzer hale getir |
-| `Super+Ok tuşları`, `Super+h/j/k/l` | odağı değiştir; `Shift` ile pencereyi taşı |
-| `Super+1`...`Super+9` | çalışma alanına geç; `Shift` ile pencereyi taşı |
+| `Super+Boşluk` | TILOS menüsü: sık yapılan işler tek listede |
+| `Super+Enter` | terminal |
+| `Super+D` | uygulama aç: adını yazın, Enter ile açın |
+| `Super+B` / `Super+E` | internet tarayıcısı / dosyalar |
+| `Super+F1` | kısayol listesi (yazarak arayın) |
+| `Super+I` | rastgele bir ipucu |
+| `Super+Q` | aktif pencereyi kapat |
+| `Super+F` | tam ekran aç / kapat |
+| `Super+Shift+Boşluk` | pencereyi yüzer yap / geri al |
+| `Super+Ok tuşları` ya da `Super+H J K L` | odağı değiştir; `Shift` ile pencereyi taşı |
+| `Super+1` … `Super+9` | ekrana geç; `Shift` ile pencereyi o ekrana taşı |
+| `Super+R` | pencere boyutunu ok tuşlarıyla değiştir; Esc ile çık |
 | `Super+Escape` | ekranı kilitle |
-| `Super+Shift+E` | oturum menüsü: kilitle, çık, yeniden başlat, kapat; `Super+Shift+C` yapılandırmayı yeniden yükler |
-| `Print` / `Shift+Print` | tüm ekran (`~/Resimler`) / alan seç ve panoya kopyala |
+| `Super+Shift+E` | oturum menüsü: kilitle, oturumu kapat, yeniden başlat, bilgisayarı kapat |
+| `Print` / `Shift+Print` | tüm ekran (`~/Resimler`) / bölge seç ve panoya kopyala |
 | ses ve parlaklık tuşları | ses, sessiz, mikrofon ve parlaklık |
 
 Klavye düzeni `/etc/vconsole.conf` dosyasından okunur (`XKBLAYOUT`; yoksa `KEYMAP` değeri `tr` ile başlıyorsa Türkçe
 düzen). Sayı tuşları Türkçe Q düzeninde de çalışır.
 
-Özelleştirme:
+#### Karşılama turu ve ipuçları
 
-- `~/.config/tilos/sway.d/*.conf` dosyaları Sway yapılandırmasının sonunda okunur (ek kısayollar, pencere kuralları).
+- Turu yeniden açmak: `Super+Boşluk`, ardından "Tanıtım turu"; ya da terminalde `tilos-hosgeldin`.
+- Turu metin olarak okumak: `tilos-hosgeldin --metin`.
+- İpuçlarını kapatmak: `tilos-ipucu --kapat`. Kapalıyken oturum açılışında ipucu gösterilmez. Yeniden açmak için
+  `tilos-ipucu --ac`.
+
+#### Özelleştirme
+
+- `~/.config/tilos/sway.d/*.conf` dosyaları Sway yapılandırmasının sonunda okunur. Örneğin `bindsym $mod+t exec foot`
+  satırı ile yeni bir kısayol eklersiniz. Bu kısayollar Super+F1 listesinde görünmez; listeye yalnızca paketteki
+  kısayollar girer.
 - `~/.config/sway/config` dosyası varsa paketteki yapılandırma hiç kullanılmaz; tüm ayarı kendiniz yazabilirsiniz.
-- waybar, foot, fuzzel ve mako ayarları `/usr/share/tilos-desktop/` altındadır ve Sway tarafından komut satırında açıkça
-  verilir; `~/.config/waybar` gibi kendi dosyalarınız bunları değiştirmez.
+- Duvar kâğıdı, çubuk, foot, fuzzel ve mako ayarları `/usr/share/tilos-desktop/` altındadır ve Sway tarafından komut
+  satırında açıkça verilir; `~/.config/waybar` gibi kendi dosyalarınız bunları değiştirmez.
+
+#### Başlatma, çıkış ve günlük
+
+- `tilos-masaustu`: Sway'i başlatır. Grafik oturumu içinde ya da root olarak çalıştırılmaz.
+- `tilos-masaustu --dry-run`: klavye düzenini, render modunu, yapılandırma dosyasını ve çalıştırılacak komutu gösterir;
+  hiçbir şey başlatmaz.
+- Konsola dönmek için `Super+Shift+E`, ardından "Oturumu kapat". Sway açıkken `Ctrl+Alt+F2` ile tty2'ye geçilebilir;
+  tty2-6 düz konsol olarak kalır.
+- Günlük: `~/.local/state/tilos/sway.log`. Sway hata ile kapanırsa konsolda bu yol gösterilir.
+- Otomatik başlatmayı kapatmak için: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
 
 NVIDIA: tescilli NVIDIA sürücüsü yüklüyse `tilos-masaustu` Sway'i `--unsupported-gpu` ile açar ve bunu bir satırla
 bildirir. Sway bu sürücüyü resmî olarak desteklemez; siyah ekran ya da kararsızlık görülebilir. Gerçek donanımda denenmedi.
@@ -375,9 +409,13 @@ Render düğümü yoksa (sanal makine) yazılım çizimi (pixman) kullanılır.
 Giriş ekranı: archinstall menüsünde başka bir masaüstü seçerseniz o masaüstünün giriş ekranı kurulur. Bu durumda
 `tilos-masaustu` tty1 girişinde otomatik başlatılmaz; Sway oturumunu o giriş ekranından seçebilirsiniz.
 
-Ağ: önayarda NetworkManager (`nm`) seçilidir; waybar ağ durumunu gösterir. Konsolda bağlantı için `nmtui` kullanılabilir.
+Ağ: önayarda NetworkManager (`nm`) seçilidir; çubuk ağ durumunu gösterir. Konsolda bağlantı için `nmtui` kullanılabilir.
 btrfs seçtiyseniz `tilos-btrfs` btrfs-assistant'ı da kurar; bu uygulama `pkexec` ile açılır ve parola istemini polkit-gnome
 sağlar.
+
+**Test durumu:** Yeni görünüm (duvar kâğıdı, çubuk, TILOS menüsü, karşılama turu, ipuçları ve kısayol listesi) henüz
+sanal makinede ya da gerçek donanımda denenmedi. Önceki sürüm Hyper-V'de Secure Boot açıkken yazılım çizimiyle test
+edildi; gerçek ekran kartlarında ve NVIDIA ile denenmedi.
 
 ## Doğrulama
 
@@ -391,8 +429,12 @@ sağlar.
 - `tests/btrfs/run-tests.sh`: `tilos-btrfs` için sahte bağlantı tablosu, oturum ve çekirdek dizinleriyle denetim (btrfs değil,
   masaüstü var/yok, zaten kurulu paketler, kök `@` değil, `--dry-run`, onaysız iptal, geri alma koşulları, çekirdek uyumu).
 - `tests/desktop/run-tests.sh`: `tilos-masaustu` için klavye düzeni (vconsole ve `tr` yedeği), NVIDIA bayrağı, pixman yedeği,
-  kullanıcı yapılandırmasının tercihi, oturum içinde ve root olarak reddetme, `--dry-run`; Sway yapılandırmasında yinelenen
-  tuş olmaması ve kullanılan her programın bir `depends` paketinde bulunması.
+  kullanıcı yapılandırmasının tercihi, oturum içinde ve root olarak reddetme, `--dry-run`; yeni betikler var, çalıştırılabilir ve
+  `bash -n` geçer; PKGBUILD her kaynağı kurar ve SKIP sayısı kaynak sayısına eşittir; kısayol listesi (`kisayollar.tsv`) ile
+  `sway-config` iki yönde tutarlıdır; ipucu dosyasında en az 25 tekil ipucu vardır; karşılama turu (`--metin`, işaretli `--ilk`);
+  ipuçlarının açılıp kapatılması; iptal edilen menüler hiçbir şey başlatmaz; program kurma enjekte edilen metni çalıştırmaz;
+  her waybar modülünün ipucu vardır ve JSON geçerlidir; duvar kâğıdı 1920x1080 ve 1.5 MB altındadır; kullanılan her program bir
+  `depends` paketine eşlenir. Testler geçici bir HOME ve sahte programlarla çalışır; gerçek kullanıcı dizinine dokunmaz.
 
 ## Bilinen sınırlar
 
@@ -687,49 +729,103 @@ zsh, zsh-autosuggestions, zsh-syntax-highlighting, starship, fzf, eza, bat, fast
 
 ### tilos-desktop
 
-![TILOS desktop: file manager between two terminals, status bar on top](assets/screenshots/masaustu.png)
-*Windows opened side by side while working in the terminal (Hyper-V, Secure Boot on).*
+![TILOS desktop, previous version: file manager between two terminals, status bar on top](assets/screenshots/masaustu.png)
+*Screenshot of the previous version. The new look is not in this image yet.*
 
-A desktop environment based on Sway (a Wayland tiling window manager) that starts from the console. You keep working in the CLI: logging in on tty1 starts Sway, and graphical applications (browser, file manager, audio settings) open in their own windows inside Sway. You can also open applications from the terminal inside Sway, for example by typing `firefox &`. Leaving or crashing Sway returns you to the console. Tested in Hyper-V with Secure Boot on (software rendering); not tested on real graphics cards or with NVIDIA.
+A desktop built on Sway (a Wayland tiling window manager) that starts from the console. It is designed so that someone
+who knows nothing about Linux can use it: the tour, the menu and the shortcut list explain everything. You keep working
+in the console; graphical applications such as the browser, file manager or settings open in their own windows.
 
-Packages: sway, foot, waybar, fuzzel, mako, Firefox, Thunar, pavucontrol, PipeWire and WirePlumber, grim, slurp, wl-clipboard, brightnessctl, xdg-desktop-portal-wlr and -gtk, polkit-gnome, xorg-xwayland, Noto fonts, dbus, less. The packages come from the official repositories and are downloaded during installation; they are not in the live ISO's package list.
+The look is inspired by [madic-creates/Sway-DE](https://github.com/madic-creates/Sway-DE) (MIT licence): the boxed thin
+bar, the numbered screens with icons, the wallpaper and the categorised shortcut list come from that idea. No file or
+image was copied from that repository; all TILOS files were written in this repository.
 
-- `tilos-masaustu`: starts Sway. It refuses to run inside a graphical session or as root.
-- `tilos-masaustu --dry-run`: shows the keyboard layout, the renderer, the configuration file and the command it would run; it starts nothing.
-- Log: `~/.local/state/tilos/sway.log`. If Sway exits with an error, the console shows this path.
-- To return to the console, press `Super+Shift+E` and choose "Oturumu kapat" (log out) in the session menu. While Sway runs, `Ctrl+Alt+F2` switches to tty2; tty2-6 remain plain consoles.
-- To turn off the automatic start: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
+Packages: sway, swaybg, swaylock, swayidle, foot, waybar, fuzzel, mako, libnotify, autotiling, Firefox, Thunar,
+pavucontrol, PipeWire and WirePlumber, grim, slurp, wl-clipboard, brightnessctl, xdg-desktop-portal-wlr and -gtk,
+polkit-gnome, xorg-xwayland, Noto fonts, dbus, less. The packages come from the official repositories and are downloaded
+during installation; they are not in the live ISO's package list.
 
-Shortcuts (Super = Windows key):
+#### What you see at first login
+
+- **Welcome tour**: the first session opens a six-page tour. It does not open again once the file
+  `~/.config/tilos/hosgeldin-goruldu` exists.
+- **Top bar**: on the left the **TILOS** button (opens the menu) and the screens; in the middle the title of the open
+  window; on the right the Help and Tips buttons, volume, network, battery and clock, plus buttons to close the active
+  window and to open the session menu (power).
+- **TILOS menu** (`Super+Space`): opening applications, the internet, files, a terminal, Wi-Fi, sound, screenshots,
+  searching for and installing programs, system updates, backups, the tour and session actions, all in one list.
+  Options for programs that are not installed are not shown.
+- **Help** (`Super+F1`): the shortcut list. Type to search; Enter performs the action you selected, Esc closes it.
+- **Tips**: they arrive as notifications when the session starts and with `Super+I`.
+
+#### The most useful shortcuts
+
+Super is the Windows key on your keyboard.
 
 | Key | Action |
 |---|---|
-| `Super+Enter` | terminal (foot) |
-| `Super+D` | application launcher (fuzzel); type and press Enter |
-| `Super+B` / `Super+E` | Firefox / Thunar |
-| `Super+F1` | shortcut list (`/usr/share/tilos-desktop/kisayollar.txt`) |
-| `Super+Q` / `Super+F` | close window / fullscreen |
-| `Super+Shift+Space` | toggle floating for the window |
-| `Super+arrow keys`, `Super+h/j/k/l` | change focus; add `Shift` to move the window |
-| `Super+1`...`Super+9` | switch workspace; add `Shift` to move the window |
+| `Super+Space` | TILOS menu: everyday tasks in one list |
+| `Super+Enter` | terminal |
+| `Super+D` | open an application: type its name and press Enter |
+| `Super+B` / `Super+E` | web browser / files |
+| `Super+F1` | shortcut list (type to search) |
+| `Super+I` | a random tip |
+| `Super+Q` | close the active window |
+| `Super+F` | toggle fullscreen |
+| `Super+Shift+Space` | make the window floating / undo |
+| `Super+arrow keys` or `Super+H J K L` | change focus; add `Shift` to move the window |
+| `Super+1` … `Super+9` | switch to a screen; add `Shift` to move the window to that screen |
+| `Super+R` | resize the window with the arrow keys; Esc leaves |
 | `Super+Escape` | lock the screen |
-| `Super+Shift+E` | session menu: lock, log out, restart, shut down; `Super+Shift+C` reloads the configuration |
+| `Super+Shift+E` | session menu: lock, log out, restart, shut down |
 | `Print` / `Shift+Print` | whole screen (`~/Resimler`) / select an area and copy it to the clipboard |
 | volume and brightness keys | volume, mute, microphone and brightness |
 
-The keyboard layout is read from `/etc/vconsole.conf` (`XKBLAYOUT`; if it is missing and `KEYMAP` starts with `tr`, the Turkish layout is used). The number keys also work on the Turkish Q layout.
+The keyboard layout is read from `/etc/vconsole.conf` (`XKBLAYOUT`; if it is missing and `KEYMAP` starts with `tr`, the
+Turkish layout is used). The number keys also work on the Turkish Q layout.
 
-Customisation:
+#### Welcome tour and tips
 
-- Files `~/.config/tilos/sway.d/*.conf` are read at the end of the Sway configuration (extra shortcuts, window rules).
-- If `~/.config/sway/config` exists, the packaged configuration is not used at all; you can write the whole configuration yourself.
-- The waybar, foot, fuzzel and mako settings are under `/usr/share/tilos-desktop/` and are passed explicitly on the command line by Sway; your own files such as `~/.config/waybar` do not change them.
+- To open the tour again: `Super+Space`, then "Tanıtım turu" (welcome tour); or run `tilos-hosgeldin` in a terminal.
+- To read the tour as text: `tilos-hosgeldin --metin`.
+- To turn off tips: `tilos-ipucu --kapat`. While they are off, no tip appears when the session starts. To turn them back
+  on: `tilos-ipucu --ac`.
 
-NVIDIA: if the proprietary NVIDIA driver is loaded, `tilos-masaustu` starts Sway with `--unsupported-gpu` and prints one line saying so. Sway does not officially support this driver, so a black screen or instability is possible. Not tested on real hardware. Without a render node (virtual machines) software rendering (pixman) is used.
+#### Customisation
 
-Login screen: if you choose another desktop in the archinstall menu, that desktop's login screen (display manager) is installed. In that case `tilos-masaustu` does not start automatically on tty1; you can select the Sway session from that login screen.
+- Files `~/.config/tilos/sway.d/*.conf` are read at the end of the Sway configuration. For example, the line
+  `bindsym $mod+t exec foot` adds a new shortcut. Such shortcuts do not appear in the Super+F1 list, which only shows the
+  shortcuts shipped with the package.
+- If `~/.config/sway/config` exists, the packaged configuration is not used at all; you can write the whole configuration
+  yourself.
+- The wallpaper, bar, foot, fuzzel and mako settings are under `/usr/share/tilos-desktop/` and are passed explicitly by
+  Sway on the command line; your own files such as `~/.config/waybar` do not change them.
 
-Network: the preset selects NetworkManager (`nm`); waybar shows the network status. To connect from the console, use `nmtui`. If you chose btrfs, `tilos-btrfs` also installs btrfs-assistant; it is started with `pkexec`, and polkit-gnome provides its password prompt.
+#### Starting, leaving and logs
+
+- `tilos-masaustu`: starts Sway. It refuses to run inside a graphical session or as root.
+- `tilos-masaustu --dry-run`: shows the keyboard layout, the renderer, the configuration file and the command it would
+  run; it starts nothing.
+- To return to the console, press `Super+Shift+E` and choose "Oturumu kapat" (log out). While Sway runs, `Ctrl+Alt+F2`
+  switches to tty2; tty2-6 remain plain consoles.
+- Log: `~/.local/state/tilos/sway.log`. If Sway exits with an error, the console shows this path.
+- To turn off the automatic start: `mkdir -p ~/.config/tilos && touch ~/.config/tilos/konsol`.
+
+NVIDIA: if the proprietary NVIDIA driver is loaded, `tilos-masaustu` starts Sway with `--unsupported-gpu` and prints one
+line saying so. Sway does not officially support this driver, so a black screen or instability is possible. Not tested on
+real hardware. Without a render node (virtual machines) software rendering (pixman) is used.
+
+Login screen: if you choose another desktop in the archinstall menu, that desktop's login screen (display manager) is
+installed. In that case `tilos-masaustu` does not start automatically on tty1; you can select the Sway session from that
+login screen.
+
+Network: the preset selects NetworkManager (`nm`); the bar shows the network status. To connect from the console, use
+`nmtui`. If you chose btrfs, `tilos-btrfs` also installs btrfs-assistant; it is started with `pkexec`, and polkit-gnome
+provides its password prompt.
+
+**Testing status:** the new look (wallpaper, bar, TILOS menu, welcome tour, tips and shortcut list) has not yet been
+tested in a virtual machine or on real hardware. The previous version was tested in Hyper-V with Secure Boot on (software
+rendering); it was not tested on real graphics cards or with NVIDIA.
 
 ## Verification
 
@@ -738,8 +834,11 @@ Network: the preset selects NetworkManager (`nm`); waybar shows the network stat
 - `tests/cpu/run-tests.sh`: suggestion checks for `tilos-cpu` with fake `cpuinfo` and battery directories (Intel and AMD laptops, Intel desktop, Intel virtual machine, laptop with tlp, microcode already installed, unknown vendor, `--dry-run`, and cancellation without confirmation).
 - `tests/btrfs/run-tests.sh`: checks for `tilos-btrfs` with a fake mount table, session and kernel directories (not btrfs, desktop present or absent, packages already installed, root not `@`, `--dry-run`, cancellation without confirmation, rollback preconditions, kernel match).
 - `tests/desktop/run-tests.sh`: `tilos-masaustu` keyboard layout (vconsole and the `tr` fallback), NVIDIA flag, pixman fallback,
-  preference for the user's configuration, refusal inside a session and as root, `--dry-run`; and in the Sway configuration,
-  no duplicate key bindings and every program it calls belonging to a `depends` package.
+  preference for the user's configuration, refusal inside a session and as root, `--dry-run`; the new scripts exist, are executable and pass `bash -n`;
+  every PKGBUILD source is installed and the SKIP count matches; the shortcut list and `sway-config` agree in both directions; at least 25 unique tips;
+  the tour (`--metin`, `--ilk` with a marker); tips on and off; cancelled menus start nothing; program installation does not run injected text;
+  every waybar module has a tooltip and the JSON parses; the wallpaper is 1920x1080 under 1.5 MB; every program used maps to a `depends` package.
+  The tests use a temporary HOME and stub programs and do not touch the real home directory.
 
 <a id="en-known-limitations"></a>
 ## Known limitations

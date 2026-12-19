@@ -1,0 +1,36 @@
+# TILOS masaüstü ipuçları: her satır bir ipucu. # ile başlayan satırlar ve boş satırlar atlanır.
+# Her ipucu sistemdeki gerçek kısayol ya da komutlarla denenmiş olmalıdır (kisayollar.tsv ile aynı tutun).
+Super+Boşluk ile TILOS menüsü açılır; sık yapılan işler tek listededir.
+Super+F1 kısayol listesini açar; listede yazarak arama yapabilirsiniz.
+Super+D ile uygulama açıcıyı açın, programın adını yazıp Enter'a basın.
+Super+Enter ile yeni bir terminal açılır.
+Super+B internet tarayıcısını, Super+E dosya yöneticisini açar.
+Ekranın üstündeki TILOS düğmesine tıklayarak da menüyü açabilirsiniz.
+Super+Q aktif pencereyi kapatır. Kaydedilmemiş işiniz varsa önce kaydedin.
+Super+F pencereyi tam ekran yapar; tekrar basınca eski boyutuna döner.
+Super+Shift+Boşluk pencereyi serbest (yüzer) hale getirir; tekrar basınca yerine döner.
+Yüzer pencereyi Super tuşu basılıyken fareyle sürükleyerek taşıyabilirsiniz.
+Super+R ile pencere boyutunu ok tuşlarıyla değiştirin; bitince Esc veya Enter'a basın.
+Super+H, J, K, L tuşları ok tuşları gibi odağı değiştirir.
+Super+Shift+H, J, K, L tuşları seçili pencereyi taşır.
+Super+1 ile Super+9 arasındaki tuşlarla ekranlar arasında geçiş yapın.
+Super+Shift+1 ile Super+Shift+9 seçili pencereyi başka bir ekrana taşır.
+Ekran numaralarına çubukta tıklayarak da ekran değiştirebilirsiniz.
+Super+Escape ekranı kilitler; şifrenizle geri dönersiniz.
+Super+Shift+E oturum menüsünü açar: kilitleme, oturumu kapatma, yeniden başlatma, kapatma.
+Print tuşu tüm ekranın görüntüsünü ~/Resimler klasörüne kaydeder.
+Shift+Print ile istediğiniz bölgeyi seçin; görüntü panoya kopyalanır ve belgeye yapıştırabilirsiniz.
+Super+Shift+C, ayar dosyalarını değiştirdikten sonra yapılandırmayı yeniden yükler.
+Ses tuşlarıyla ses düzeyi her seferinde yüzde 5 değişir.
+Parlaklık tuşları ekran parlaklığını yüzde 5 değiştirir.
+Mikrofon tuşu mikrofonu sessize alır ya da açar.
+Çubuktaki ses simgesine tıklayınca ses ayarları açılır; sağ tıklayınca ses kapanır ya da açılır.
+Çubuktaki ağ simgesine tıklayınca Wi-Fi ayarları açılır.
+Çubuktaki güç simgesine tıklayınca oturum menüsü açılır.
+Çubuktaki takvim saatine gelince tarih ve takvim görünür.
+Kendi kısayollarınızı ~/.config/tilos/sway.d/ klasöründeki .conf dosyalarına yazabilirsiniz.
+Sway açıkken Ctrl+Alt+F2 ile yazı konsoluna geçebilirsiniz; masaüstü oturumu arka planda açık kalır.
+Super+Boşluk menüsündeki "Sistemi güncelle" programları ve sistemi birlikte günceller.
+Super+Boşluk menüsündeki "Program ara ve kur" ile yeni program arayıp kurabilirsiniz.
+Super+Boşluk menüsündeki "Ekran kartı sürücüsü" ekran kartınıza uygun sürücüyü önerir.
+Super+Boşluk menüsündeki "Tanıtım turu" bu turu yeniden açar.

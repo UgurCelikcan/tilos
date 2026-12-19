@@ -1,0 +1,28 @@
+# TILOS masaüstü kısayol listesi (tilos-yardim okur). Sütunlar sekmeyle (TAB) ayrılır:
+# kategori, tuşlar, açıklama, komut. Komut "-" ise yalnızca bilgi gösterilir; Enter bir şey yapmaz.
+# Komut, Sway'in kendi komutudur (ör. "exec firefox", "fullscreen toggle"). Bu dosya sistem dosyasıdır; güvenilmeyen metin eklemeyin.
+Başlangıç	Super+Boşluk	TILOS menüsü: sık işler tek listede	exec tilos-menu
+Başlangıç	Super+F1	Bu kısayol listesi (yazarak ara)	exec tilos-yardim
+Başlangıç	Super+I	Rastgele bir ipucu göster	exec tilos-ipucu
+Uygulamalar	Super+Enter	Terminal aç	exec foot -c /usr/share/tilos-desktop/foot/foot.ini
+Uygulamalar	Super+D	Uygulama aç (adını yazıp Enter)	exec fuzzel --config /usr/share/tilos-desktop/fuzzel/fuzzel.ini
+Uygulamalar	Super+B	İnternet tarayıcısı (Firefox)	exec firefox
+Uygulamalar	Super+E	Dosya yöneticisi (Thunar)	exec thunar
+Pencereler	Super+Ok tuşları	Odağı değiştir (ayrıca H J K L)	-
+Pencereler	Super+Shift+Ok	Pencereyi taşı (ayrıca Shift+H J K L)	-
+Pencereler	Super+Q	Aktif pencereyi kapat	-
+Pencereler	Super+F	Tam ekran aç / kapat	fullscreen toggle
+Pencereler	Super+Shift+Boşluk	Pencereyi yüzer yap / geri al	floating toggle
+Pencereler	Super+Sol tık sürükle	Yüzer pencereyi fareyle taşı	-
+Pencereler	Super+R	Pencere boyutunu ok tuşlarıyla değiştir	mode "Boyutlandır: ok tuşları, bitince Esc"
+Pencereler	Super+Shift+C	Ayarları yeniden yükle	reload
+Ekranlar	Super+1 … Super+9	Ekrana geç	-
+Ekranlar	Super+Shift+1 … 9	Pencereyi başka ekrana taşı	-
+Ekran görüntüsü	Print	Tüm ekranı ~/Resimler klasörüne kaydet	-
+Ekran görüntüsü	Shift+Print	Bölge seç, panoya kopyala	-
+Ses ve parlaklık	Ses tuşları	Sesi artır / azalt	-
+Ses ve parlaklık	Sessiz tuşu	Sesi kapat / aç	-
+Ses ve parlaklık	Mikrofon tuşu	Mikrofonu sessize al / aç	-
+Ses ve parlaklık	Parlaklık tuşları	Ekran parlaklığını artır / azalt	-
+Oturum	Super+Escape	Ekranı kilitle	exec swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock
+Oturum	Super+Shift+E	Oturum menüsü (kilitle, çık, kapat)	exec tilos-oturum

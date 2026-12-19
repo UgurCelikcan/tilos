@@ -1,17 +1,33 @@
 #!/usr/bin/env bash
 # tilos-oturum: klavyeyle kullanılan oturum menüsü (Super+Shift+E). Ok tuşları veya yazarak seçin,
-# Enter ile onaylayın; Escape vazgeçer. İlk seçenek Vazgeç'tir: yanlışlıkla Enter bir şey kapatmaz.
+# Enter ile onaylayın; Esc vazgeçer. İlk seçenek Vazgeç'tir: yanlışlıkla Enter bir şey kapatmaz.
+# Her satır: simge, ne yaptığı ve kısa açıklama.
 set -euo pipefail
+export LC_ALL=C.UTF-8 2>/dev/null || true
 
 SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
 
-secim="$(printf '%s\n' 'Vazgeç' 'Ekranı kilitle' 'Oturumu kapat (konsola dön)' 'Yeniden başlat' 'Bilgisayarı kapat' \
-    | fuzzel --config "$SHARE/fuzzel/fuzzel.ini" --dmenu --lines 5 --prompt 'Oturum: ')" || exit 0
+# Metni sağa doldurur (karakter sayısıyla; Türkçe harfler için).
+dol() {
+    local s="$1" w="$2" n
+    n=${#s}
+    printf '%s%*s' "$s" $(( w > n ? w - n : 0 )) ''
+}
+
+satirlar=(
+    "$(dol '  Vazgeç' 30)Hiçbir şey yapmadan kapat"
+    "$(dol '  Ekranı kilitle' 30)Şifrenizle geri dönersiniz; açık işler kalır"
+    "$(dol '  Oturumu kapat' 30)Masaüstünden çıkıp konsola dönersiniz"
+    "$(dol '  Yeniden başlat' 30)Bilgisayar kapanıp yeniden açılır"
+    "$(dol '  Bilgisayarı kapat' 30)Bilgisayar tamamen kapanır"
+)
+
+secim="$(printf '%s\n' "${satirlar[@]}" | fuzzel --config "$SHARE/fuzzel/fuzzel.ini" --dmenu --width 84 --lines 5 --prompt 'Oturum: ')" || exit 0
 
 case "$secim" in
-    'Ekranı kilitle') exec swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock ;;
-    'Oturumu kapat (konsola dön)') exec swaymsg exit ;;
-    'Yeniden başlat') exec systemctl reboot ;;
-    'Bilgisayarı kapat') exec systemctl poweroff ;;
+    "${satirlar[1]}") exec swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock ;;
+    "${satirlar[2]}") exec swaymsg exit ;;
+    "${satirlar[3]}") exec systemctl reboot ;;
+    "${satirlar[4]}") exec systemctl poweroff ;;
     *) exit 0 ;;
 esac

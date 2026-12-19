@@ -1,4 +1,5 @@
-/* TILOS masaüstü: waybar stili. Renkler konsol paletinden alınır (tilos-shell/tty-palette). */
+/* TILOS masaüstü: waybar stili. Renkler konsol paletinden alınır (tilos-shell/tty-palette).
+   Her parça ince bir kutu: 1 piksel #3E4451 çerçeve, küçük iç boşluk, üzerine gelince mavi çerçeve. */
 
 * {
     font-family: "JetBrainsMono Nerd Font", monospace;
@@ -13,40 +14,104 @@ window#waybar {
     color: #ABB2BF;
 }
 
-#workspaces button {
+/* Kutulu parçalar. */
+#custom-tilos,
+#custom-yardim,
+#custom-ipucu,
+#custom-kapat-pencere,
+#custom-guc,
+#pulseaudio,
+#network,
+#battery,
+#clock,
+#window,
+#mode {
+    margin: 4px 2px;
     padding: 0 8px;
+    border: 1px solid #3E4451;
+    background-color: transparent;
+}
+
+#custom-tilos:hover,
+#custom-yardim:hover,
+#custom-ipucu:hover,
+#custom-kapat-pencere:hover,
+#custom-guc:hover,
+#pulseaudio:hover,
+#network:hover,
+#battery:hover,
+#clock:hover {
+    background-color: #2C323C;
+    border-color: #61AFEF;
+}
+
+/* TILOS düğmesi: mavi yazı, kalın. */
+#custom-tilos {
+    color: #61AFEF;
+    font-weight: bold;
+    padding: 0 10px;
+}
+
+/* Çalışma alanları (ekranlar): her biri kendi kutusu. */
+#workspaces {
+    margin: 0 0 0 0;
+}
+
+#workspaces button {
+    margin: 4px 2px;
+    padding: 0 6px;
+    border: 1px solid #3E4451;
+    border-radius: 0;
     color: #5C6370;
     background-color: transparent;
 }
 
+#workspaces button:hover {
+    background-color: #2C323C;
+    border-color: #61AFEF;
+    color: #ABB2BF;
+}
+
 #workspaces button.focused {
     color: #61AFEF;
-    border-bottom: 2px solid #61AFEF;
+    border-color: #61AFEF;
+    background-color: #2C323C;
 }
 
 #workspaces button.urgent {
     color: #E06C75;
+    border-color: #E06C75;
+}
+
+#workspaces button.visible:not(.focused) {
+    color: #ABB2BF;
 }
 
 #mode {
     color: #E5C07B;
-    padding: 0 8px;
+    border-color: #E5C07B;
 }
 
 #window {
     color: #E6E9EF;
+    padding: 0 10px;
 }
 
-#custom-kisayol {
+#custom-yardim {
     color: #56B6C2;
-    padding: 0 8px;
 }
 
-#pulseaudio,
-#network,
-#battery,
-#clock {
-    padding: 0 8px;
+#custom-ipucu {
+    color: #E5C07B;
+    padding: 0 10px;
+}
+
+#custom-kapat-pencere {
+    color: #E06C75;
+}
+
+#custom-guc {
+    color: #E06C75;
 }
 
 #pulseaudio {
@@ -79,4 +144,11 @@ window#waybar {
 
 #clock {
     color: #C678DD;
+}
+
+/* Pencere başlığı yokken (masaüstü boşken) kutu gözükmez. */
+#window.empty {
+    border-color: transparent;
+    padding: 0;
+    margin: 0;
 }

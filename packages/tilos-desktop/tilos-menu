@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# tilos-menu: TILOS menüsü. Çubuktaki TILOS düğmesi ve Super+Boşluk bu listeyi açar.
+# Her satır: simge, ne yapmak istediğiniz ve (varsa) kısayolu. Ok tuşlarıyla veya yazarak seçin,
+# Enter ile onaylayın; Esc vazgeçer. Programı olmayan seçenekler listede gösterilmez.
+#
+# Kullanım:
+#   tilos-menu                 menüyü açar
+#   tilos-menu --bekle KOMUT   KOMUTU çalıştırır, bitince Enter bekler (menünün içinden açılır)
+#   tilos-menu --ara AD        yay ile paketi arar, onay sorup kurar (pencere içinde çalışır)
+#   tilos-menu --guncelle      sistemi günceller, bitince Enter bekler (pencere içinde çalışır)
+set -euo pipefail
+export LC_ALL=C.UTF-8 2>/dev/null || true
+
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+FUZZEL=(fuzzel --config "$SHARE/fuzzel/fuzzel.ini")
+TERMINAL=(foot -c "$SHARE/foot/foot.ini")
+SELF="$(readlink -f "$0")"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Metni sağa doldurur; genişlik bayt değil karakter sayısıyla hesaplanır (Türkçe harfler için).
+dol() {
+    local s="$1" w="$2" n
+    n=${#s}
+    printf '%s%*s' "$s" $(( w > n ? w - n : 0 )) ''
+}
+
+# Bir programı yeni bir pencerede, argüman dizisi olarak başlatır (kabuk metni birleştirilmez).
+baslat() { setsid -f "$@" >/dev/null 2>&1 </dev/null || true; }
+
+bildir() { have notify-send && notify-send -a TILOS "TILOS" "$1" || true; }
+
+# Enter bekleyip pencereyi kapatmak için.
+enter_bekle() {
+    printf '\nKapatmak için Enter tuşuna basın... '
+    read -r _ || true
+}
+
+# ---- Pencere içi kipler ----
+case "${1:-}" in
+--bekle)
+    shift
+    [[ $# -gt 0 ]] || exit 0
+    "$@" || echo "Komut hata ile bitti (kod $?)."
+    enter_bekle
+    exit 0
+    ;;
+--guncelle)
+    echo "Sistem güncelleniyor: programlar ve sistem dosyaları yeni sürüme alınır."
+    echo "Bu işlem birkaç dakika sürebilir; parola istenirse yazıp Enter'a basın."
+    echo
+    if have yay; then
+        yay -Syu || echo "Güncelleme hata ile bitti."
+    else
+        sudo pacman -Syu || echo "Güncelleme hata ile bitti."
+    fi
+    enter_bekle
+    exit 0
+    ;;
+--ara)
+    ad="${2:-}"
+    # Paket adı yalnızca harf, rakam ve @._+- içerebilir; '-' ile başlayamaz (seçenek gibi yorumlanmasın).
+    if [[ ! "$ad" =~ ^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$ ]]; then
+        echo "Geçersiz program adı: $ad"
+        enter_bekle
+        exit 1
+    fi
+    if (( EUID == 0 )); then
+        echo "Program kurulumu root olarak yapılmaz. Normal kullanıcı olarak girin."
+        enter_bekle
+        exit 1
+    fi
+    echo "\"$ad\" için sonuçlar aranıyor..."
+    echo
+    yay -Ss -- "$ad" 2>/dev/null | head -n 40 || echo "Sonuç bulunamadı."
+    echo
+    printf 'Bu programı kurmak ister misiniz? [e/H] '
+    read -r cevap || cevap=""
+    case "$cevap" in
+        e|E|y|Y)
+            echo "Kuruluyor: $ad"
+            yay -S "$ad" || echo "Kurulum hata ile bitti."
+            ;;
+        *) echo "Kurulum yapılmadı." ;;
+    esac
+    enter_bekle
+    exit 0
+    ;;
+"") ;;
+*) echo "tilos-menu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+esac
+
+# ---- Menü ----
+# Her girdi: "simge|metin|kısayol|eylem|gereken program". Gereken program yoksa girdi gösterilmez.
+girdiler=(
+    "|Uygulama aç|Super+D|uygulama|fuzzel"
+    "|İnternete gir|Super+B|tarayici|firefox"
+    "|Dosyalarım|Super+E|dosyalar|thunar"
+    "|Terminal aç|Super+Enter|terminal|foot"
+    "|Wi-Fi / ağ ayarla (nmtui)||ag|nmtui"
+    "|Ses ayarı||ses|pavucontrol"
+    "|Ekran görüntüsü al (bölge seç)|Shift+Print|ekrangoruntusu|slurp"
+    "|Program ara ve kur||ara|yay"
+    "|Sistemi güncelle||guncelle|yay"
+    "|Ekran kartı sürücüsü||gpu|tilos-gpu"
+    "|Yedekler ve geri dönüş||yedek|btrfs"
+    "|Yardım ve kısayollar|Super+F1|yardim|tilos-yardim"
+    "|Tanıtım turu||tur|tilos-hosgeldin"
+    "|Oturumu kapat / bilgisayarı kapat|Super+Shift+E|oturum|tilos-oturum"
+)
+
+# Simgeler (JetBrainsMono Nerd Font), sırayla girdilere karşılık gelir.
+simgeler=("" "" "" "" "" "" "" "" "" "" "" "" "" "")
+
+# Yedek girdisi yalnızca kök dosya sistemi btrfs ise görünür; btrfs-assistant yoksa tilos-btrfs kullanılır.
+kok_fs="$(stat -f -c %T / 2>/dev/null || true)"
+
+satirlar=()
+eylemler=()
+for i in "${!girdiler[@]}"; do
+    IFS='|' read -r _ metin kisayol eylem program <<<"${girdiler[$i]}"
+    simge="${simgeler[$i]}"
+    case "$eylem" in
+        yedek)
+            [[ "$kok_fs" == "btrfs" ]] || continue
+            if ! have btrfs-assistant && ! have tilos-btrfs; then continue; fi
+            ;;
+        ara)
+            have yay || continue
+            ;;
+        guncelle)
+            # yay yoksa sistem güncellemesi pacman ile yapılır (pacman her kurulumda vardır).
+            ;;
+        *)
+            have "$program" || continue
+            ;;
+    esac
+    satir="$(dol "$simge  $metin" 40)"
+    [[ -z "$kisayol" ]] || satir="$satir  ($kisayol)"
+    satirlar+=("$satir")
+    eylemler+=("$eylem")
+done
+
+secim="$(printf '%s\n' "${satirlar[@]}" | "${FUZZEL[@]}" --dmenu --width 60 --lines 14 --prompt 'Ne yapmak istersiniz? ')" || exit 0
+
+eylem=""
+for i in "${!satirlar[@]}"; do
+    if [[ "${satirlar[$i]}" == "$secim" ]]; then
+        eylem="${eylemler[$i]}"
+        break
+    fi
+done
+[[ -n "$eylem" ]] || exit 0
+
+case "$eylem" in
+    uygulama)      baslat fuzzel --config "$SHARE/fuzzel/fuzzel.ini" ;;
+    tarayici)      baslat firefox ;;
+    dosyalar)      baslat thunar ;;
+    terminal)      baslat "${TERMINAL[@]}" ;;
+    ag)            baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Wi-Fi ve ağ ayarları" nmtui ;;
+    ses)           baslat pavucontrol ;;
+    ekrangoruntusu) baslat sh -c 'grim -g "$(slurp)" - | wl-copy -t image/png' ;;
+    ara)
+        ad="$(printf '' | "${FUZZEL[@]}" --dmenu --lines 0 --width 60 --prompt 'Program adı yazın, Enter: ')" || exit 0
+        if [[ -z "$ad" ]]; then exit 0; fi
+        baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Program ara: $ad" -- "$SELF" --ara "$ad"
+        ;;
+    guncelle)
+        baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Sistemi güncelle" -- "$SELF" --guncelle
+        ;;
+    gpu)
+        baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Ekran kartı sürücüsü" -- "$SELF" --bekle tilos-gpu
+        ;;
+    yedek)
+        if have btrfs-assistant; then
+            baslat btrfs-assistant
+        else
+            baslat "${TERMINAL[@]}" --app-id=tilos-pencere -T "Yedekler ve geri dönüş" -- "$SELF" --bekle sudo tilos-btrfs
+        fi
+        ;;
+    yardim)        baslat tilos-yardim ;;
+    tur)           baslat tilos-hosgeldin ;;
+    oturum)        baslat tilos-oturum ;;
+esac

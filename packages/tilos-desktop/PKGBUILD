@@ -1,33 +1,40 @@
-# TILOS masaüstü: Sway (Wayland) ortamı, tilos-masaustu başlatıcısı ve yapılandırmalar.
+# TILOS masaüstü: Sway (Wayland) ortamı, TILOS menüleri, yardım/ipucu/karşılama araçları ve yapılandırmalar.
 # Yerel [tilos] deposundadır; canlı ISO paket listesinde YOKTUR (ISO boyut sınırı). Kurulumda hedef sisteme
 # bağımlılıklarıyla birlikte indirilir. Bağımlılıklar yalnızca resmî depodan gelir (AUR yoktur).
 pkgname=tilos-desktop
-pkgver=1.0
+pkgver=2.0
 pkgrel=1
-pkgdesc='TILOS masaüstü: konsoldan açılan Sway (Wayland) ortamı, kısayollar ve uygulamalar'
+pkgdesc='TILOS masaüstü: konsoldan açılan Sway (Wayland) ortamı, TILOS menüsü, kısayollar ve uygulamalar'
 arch=('any')
 url=''
 license=('GPL-3.0-or-later')
-depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' 'xorg-xwayland'
-         'thunar' 'firefox' 'grim' 'slurp' 'wl-clipboard' 'brightnessctl'
+depends=('sway' 'swaybg' 'swaylock' 'swayidle' 'foot' 'waybar' 'fuzzel' 'mako' 'libnotify' 'autotiling'
+         'xorg-xwayland' 'thunar' 'firefox' 'grim' 'slurp' 'wl-clipboard' 'brightnessctl'
          'pipewire' 'pipewire-pulse' 'wireplumber' 'pavucontrol'
          'xdg-desktop-portal-wlr' 'xdg-desktop-portal-gtk' 'polkit-gnome'
-         'noto-fonts' 'noto-fonts-emoji' 'dbus' 'less')
+         'noto-fonts' 'noto-fonts-emoji' 'dbus' 'less' 'networkmanager' 'pciutils' 'sudo')
 source=(
-    'tilos-masaustu' 'tilos-oturum' 'sway-config' 'foot.ini' 'fuzzel.ini' 'mako-config'
-    'waybar-config' 'waybar-style.css' 'kisayollar.txt'
+    'tilos-masaustu' 'tilos-oturum' 'tilos-menu' 'tilos-yardim' 'tilos-hosgeldin' 'tilos-ipucu'
+    'sway-config' 'foot.ini' 'fuzzel.ini' 'mako-config'
+    'waybar-config' 'waybar-style.css' 'kisayollar.tsv' 'ipuclari.txt' 'duvar-kagidi.png'
 )
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
     local share="${pkgdir}/usr/share/tilos-desktop"
     install -Dm755 "${srcdir}/tilos-masaustu" "${pkgdir}/usr/bin/tilos-masaustu"
     install -Dm755 "${srcdir}/tilos-oturum" "${pkgdir}/usr/bin/tilos-oturum"
+    install -Dm755 "${srcdir}/tilos-menu" "${pkgdir}/usr/bin/tilos-menu"
+    install -Dm755 "${srcdir}/tilos-yardim" "${pkgdir}/usr/bin/tilos-yardim"
+    install -Dm755 "${srcdir}/tilos-hosgeldin" "${pkgdir}/usr/bin/tilos-hosgeldin"
+    install -Dm755 "${srcdir}/tilos-ipucu" "${pkgdir}/usr/bin/tilos-ipucu"
     install -Dm644 "${srcdir}/sway-config" "${share}/sway/config"
     install -Dm644 "${srcdir}/foot.ini" "${share}/foot/foot.ini"
     install -Dm644 "${srcdir}/fuzzel.ini" "${share}/fuzzel/fuzzel.ini"
     install -Dm644 "${srcdir}/mako-config" "${share}/mako/config"
     install -Dm644 "${srcdir}/waybar-config" "${share}/waybar/config"
     install -Dm644 "${srcdir}/waybar-style.css" "${share}/waybar/style.css"
-    install -Dm644 "${srcdir}/kisayollar.txt" "${share}/kisayollar.txt"
+    install -Dm644 "${srcdir}/kisayollar.tsv" "${share}/kisayollar.tsv"
+    install -Dm644 "${srcdir}/ipuclari.txt" "${share}/ipuclari.txt"
+    install -Dm644 "${srcdir}/duvar-kagidi.png" "${share}/duvar-kagidi.png"
 }

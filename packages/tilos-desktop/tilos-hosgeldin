@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# tilos-hosgeldin: TILOS'a hoş geldin turu. Altı sayfada masaüstünün temel işlerini anlatır.
+# Ok tuşları veya Boşluk ile ilerleyin, ← ile geri dönün; q veya Esc ile kapatın, son sayfada Enter de kapatır.
+#
+# Kullanım:
+#   tilos-hosgeldin            turu yüzen bir terminal penceresinde açar
+#   tilos-hosgeldin --ilk      yalnızca daha önce görülmediyse açar (oturum başlangıcı)
+#   tilos-hosgeldin --icerik   turu bulunduğu terminalde çalıştırır (pencere içinden)
+#   tilos-hosgeldin --metin    bütün sayfaları düz metin olarak yazar (etkileşimsiz)
+set -euo pipefail
+export LC_ALL=C.UTF-8 2>/dev/null || true
+
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+ISARET="${XDG_CONFIG_HOME:-$HOME/.config}/tilos/hosgeldin-goruldu"
+SELF="$(readlink -f "$0")"
+TOPLAM=6
+ALT="→ / Boşluk: ileri   ← : geri   q veya Esc: kapat"
+
+# Renkler: terminal etkileşimliyse tput ile, değilse düz metin.
+renkli=0
+if [[ -t 1 ]]; then renkli=1; fi
+c() { if (( renkli )); then tput "$@" 2>/dev/null || true; fi; }
+BASLIK=""; VURGU=""; SOLUK=""; NORMAL=""; KALIN=""
+if (( renkli )); then
+    KALIN="$(c bold)"
+    NORMAL="$(c sgr0)"
+    BASLIK="$(c bold)$(c setaf 4)"
+    VURGU="$(c setaf 3)"
+    SOLUK="$(c setaf 8)"
+fi
+
+# Bir sayfayı ekrana basar. $1: sayfa numarası.
+sayfa() {
+    local no="$1"
+    printf '%sTILOS masaüstü turu%s   %sSayfa %d/%d%s\n\n' "$BASLIK" "$NORMAL" "$SOLUK" "$no" "$TOPLAM" "$NORMAL"
+    case "$no" in
+    1)
+        printf '%sTILOS'"'"'a hoş geldiniz%s\n\n' "$KALIN" "$NORMAL"
+        printf 'Bu kısa turda masaüstünün temel işlerini öğreneceksiniz.\n\n'
+        printf '%sSuper tuşu%s: klavyenizdeki Windows logolu tuştur. Neredeyse bütün\n' "$VURGU" "$NORMAL"
+        printf 'kısayollar bu tuşla başlar. Örneğin: %sSuper+Enter%s terminal açar.\n\n' "$VURGU" "$NORMAL"
+        printf 'Bu pencereyi kapatmak için %sq%s veya %sEsc%s tuşuna basın.\n' "$VURGU" "$NORMAL" "$VURGU" "$NORMAL"
+        printf 'Tuş listesini her zaman %sSuper+F1%s ile açabilirsiniz.\n' "$VURGU" "$NORMAL"
+        ;;
+    2)
+        printf '%sUygulama açmak%s\n\n' "$KALIN" "$NORMAL"
+        printf '  %sSuper+Enter%s    Terminal açar\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+D%s        Uygulama arar: adını yazın, Enter ile açın\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+B%s        İnternet tarayıcısını açar (Firefox)\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+E%s        Dosyalarınızı açar (Thunar)\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+Boşluk%s   TILOS menüsü: sık işler tek listede\n\n' "$VURGU" "$NORMAL"
+        printf 'Ekranın üstündeki %sTILOS%s düğmesine tıklamak da menüyü açar.\n' "$VURGU" "$NORMAL"
+        ;;
+    3)
+        printf '%sPencereler%s\n\n' "$KALIN" "$NORMAL"
+        printf 'Açtığınız pencereler yan yana otomatik dizilir.\n\n'
+        printf '  %sSuper+Ok tuşları%s   Odağı değiştirir (ayrıca H J K L)\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+Shift+Ok%s     Pencereyi taşır\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+Q%s            Aktif pencereyi kapatır\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+F%s            Tam ekran yapar; tekrar basınca çıkar\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+Shift+Boşluk%s Pencereyi serbest (yüzer) yapar; geri alır\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+R%s            Pencere boyutunu ok tuşlarıyla değiştirir\n\n' "$VURGU" "$NORMAL"
+        printf 'Yüzer pencereyi %sSuper%s basılıyken fareyle sürükleyebilirsiniz.\n' "$VURGU" "$NORMAL"
+        ;;
+    4)
+        printf '%sEkranlar%s\n\n' "$KALIN" "$NORMAL"
+        printf 'Ekran, masaüstünün ayrı bir çalışma alanıdır. Toplam 9 ekran var.\n\n'
+        printf '  %sSuper+1 … Super+9%s          Ekrana geçer\n' "$VURGU" "$NORMAL"
+        printf '  %sSuper+Shift+1 … Shift+9%s    Açık pencereyi o ekrana taşır\n\n' "$VURGU" "$NORMAL"
+        printf 'Ekran numaralarına çubuktan tıklayarak da geçebilirsiniz.\n'
+        printf 'Çubukta her ekranın içinde açık olan pencerelerin simgeleri görünür.\n'
+        ;;
+    5)
+        printf '%sİnternet, ses, güncelleme, program kurma%s\n\n' "$KALIN" "$NORMAL"
+        printf '  %sİnternet%s   Sağ taraftaki ağ simgesine tıklayın (Wi-Fi ayarları)\n' "$VURGU" "$NORMAL"
+        printf '  %sSes%s        Ses tuşları, ya da ses simgesine tıklayıp ayarlayın\n' "$VURGU" "$NORMAL"
+        printf '  %sGüncelleme%s Super+Boşluk, ardından "Sistemi güncelle"\n' "$VURGU" "$NORMAL"
+        printf '  %sProgram%s    Super+Boşluk, ardından "Program ara ve kur"\n\n' "$VURGU" "$NORMAL"
+        printf 'Ekran görüntüsü: %sPrint%s tüm ekranı, %sShift+Print%s bölgeyi panoya alır.\n' "$VURGU" "$NORMAL" "$VURGU" "$NORMAL"
+        ;;
+    6)
+        printf '%sBir şey ters giderse%s\n\n' "$KALIN" "$NORMAL"
+        printf '  %sYardım%s    Super+F1: kısayol listesi (yazarak arayın)\n' "$VURGU" "$NORMAL"
+        printf '  %sİpucu%s     Super+I: rastgele bir ipucu\n' "$VURGU" "$NORMAL"
+        printf '  %sYedek%s     Kök disk btrfs ise Super+Boşluk, "Yedekler ve geri dönüş":\n' "$VURGU" "$NORMAL"
+        printf '            eski bir anlık görüntüye dönebilirsiniz\n'
+        printf '  %sKonsol%s    Masaüstü açılmazsa Ctrl+Alt+F2 ile yazı konsoluna geçin\n' "$VURGU" "$NORMAL"
+        printf '  %sÇıkış%s     Super+Shift+E, ardından "Oturumu kapat"\n\n' "$VURGU" "$NORMAL"
+        printf 'Tur bitti. Enter ile kapatın.\n'
+        ;;
+    esac
+    printf '\n%s%s%s\n' "$SOLUK" "$ALT" "$NORMAL"
+}
+
+# Tuş okuma: Esc tek başına çıkış, ok tuşları (ESC [ C vb.) ayrı bir kaçış dizisi olarak okunur.
+oku_tus() {
+    local tus rest
+    IFS= read -rsn1 tus || { echo q; return; }
+    if [[ "$tus" == $'\e' ]]; then
+        rest=""
+        IFS= read -rsn2 -t 0.15 rest || true
+        case "$rest" in
+            '[C'|'OC') echo sag ;;
+            '[D'|'OD') echo sol ;;
+            '') echo esc ;;
+            *) echo diger ;;
+        esac
+        return
+    fi
+    case "$tus" in
+        '') echo enter ;;
+        ' ') echo sag ;;
+        q|Q) echo q ;;
+        *) echo diger ;;
+    esac
+}
+
+# Turu terminalde çalıştırır.
+tur() {
+    local no=1 tus
+    # Tur açıldığında işaret dosyası yazılır: sonraki girişlerde karşılama turu tekrar açılmaz.
+    mkdir -p "$(dirname "$ISARET")"
+    : > "$ISARET"
+    printf '\033[2J\033[H'
+    while true; do
+        printf '\033[H\033[2J'
+        sayfa "$no"
+        tus="$(oku_tus)"
+        case "$tus" in
+            sag|enter)
+                if (( no == TOPLAM )) && [[ "$tus" == enter ]]; then exit 0; fi
+                (( no < TOPLAM )) && no=$((no + 1)) ;;
+            sol) (( no > 1 )) && no=$((no - 1)) ;;
+            q|esc) exit 0 ;;
+        esac
+    done
+}
+
+case "${1:-}" in
+    "")
+        exec foot -c "$SHARE/foot/foot.ini" --app-id=tilos-hosgeldin -T "TILOS'a hoş geldiniz" -- "$SELF" --icerik
+        ;;
+    --ilk)
+        [[ -e "$ISARET" ]] && exit 0
+        exec foot -c "$SHARE/foot/foot.ini" --app-id=tilos-hosgeldin -T "TILOS'a hoş geldiniz" -- "$SELF" --icerik
+        ;;
+    --icerik) tur ;;
+    --metin)
+        for no in $(seq 1 "$TOPLAM"); do
+            sayfa "$no"
+            printf '\n----------------------------------------\n\n'
+        done
+        ;;
+    -h|--help)
+        sed -n '2,10p' "$SELF" | sed 's/^# \{0,1\}//'
+        ;;
+    *) echo "tilos-hosgeldin: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+esac

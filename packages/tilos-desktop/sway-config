@@ -2,6 +2,8 @@
 # Bu dosya yalnızca ~/.config/sway/config yoksa kullanılır. Kendi değişiklikleriniz için
 # ~/.config/tilos/sway.d/*.conf dosyalarını kullanın; bu dosyalar en sonda okunur.
 # Klavye düzeni tilos-masaustu tarafından ortamdan (XKB_DEFAULT_*) alınır; burada xkb_layout yazılmaz.
+# Super = Windows tuşu. Bütün kısayollar tilos-yardim (Super+F1) listesinde de görünür; yeni kısayol
+# eklerseniz o listeyi de güncelleyin (kisayollar.tsv).
 
 # ---- Değişkenler ----
 set $mod Mod4
@@ -13,8 +15,15 @@ font pango:JetBrainsMono Nerd Font 10
 default_border pixel 2
 hide_edge_borders smart
 
-# Arka plan: düz koyu renk (swaybg bunu çizer).
-output * bg #1E2330 solid_color
+# Pencereler arasında 6 piksel boşluk; tek pencere varsa boşluk kaldırılır.
+gaps inner 6
+smart_gaps on
+
+# Super tuşu basılıyken fare ile pencereyi taşıyabilir (sol tuş) ve yeniden boyutlandırabilirsiniz.
+floating_modifier $mod normal
+
+# Duvar kâğıdı: TILOS görseli, boşluk kalan yerler koyu renkle dolar.
+output * bg /usr/share/tilos-desktop/duvar-kagidi.png fill #1E2330
 
 # Pencere kenarlıkları: odak mavisi (konsol paletindeki 4. renk).
 client.focused          #61AFEF #61AFEF #1E2330 #61AFEF #61AFEF
@@ -30,15 +39,23 @@ bindsym $mod+d exec $menu
 # Super+B: web tarayıcı. Super+E: dosya yöneticisi.
 bindsym $mod+b exec firefox
 bindsym $mod+e exec thunar
-# Super+F1: kısayol listesi, yüzen bir terminalde açılır (q ile kapanır).
-bindsym $mod+F1 exec $term --app-id=tilos-yardim -T "TILOS kısayolları" less -R /usr/share/tilos-desktop/kisayollar.txt
+
+# ---- Yardım ve menüler ----
+# Super+Boşluk: TILOS menüsü (sık işler tek listede).
+bindsym $mod+space exec tilos-menu
+# Super+F1: kısayol listesi (yazarak arayın, Esc ile kapatın).
+bindsym $mod+F1 exec tilos-yardim
+# Super+I: rastgele bir ipucu bildirimi.
+bindsym $mod+i exec tilos-ipucu
 
 # ---- Pencere yönetimi ----
 # Super+Q: aktif pencereyi kapatır.
 bindsym $mod+q kill
-# Super+F: tam ekran. Super+Shift+Boşluk: yüzen pencere aç/kapat.
+# Super+F: tam ekran. Super+Shift+Boşluk: yüzer pencere aç/kapat.
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+space floating toggle
+# Super+R: boyutlandırma kipi. Ok tuşlarıyla büyütüp küçültün; Esc veya Enter ile çıkın.
+bindsym $mod+r mode "Boyutlandır: ok tuşları, bitince Esc"
 # Super+Escape: ekranı kilitler (Super+L odak sağa için kullanıldığından).
 bindsym $mod+Escape exec $kilit
 # Super+Shift+C: yapılandırmayı yeniden yükler.
@@ -65,10 +82,20 @@ bindsym $mod+Shift+j move down
 bindsym $mod+Shift+k move up
 bindsym $mod+Shift+l move right
 
-# ---- Çalışma alanları ----
+# Boyutlandırma kipi: ok tuşları. Enter veya Esc kipten çıkarır.
+mode "Boyutlandır: ok tuşları, bitince Esc" {
+    bindsym Left  resize shrink width 10 px or 10 ppt
+    bindsym Down  resize grow height 10 px or 10 ppt
+    bindsym Up    resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+
+# ---- Ekranlar (çalışma alanları) ----
 # Sayı tuşları bindcode ile bağlanır: tuş kodu düzene bağlı değildir. Türkçe Q'da 1-9 tuşları
 # aynı yerdedir, ama Shift ile basılınca farklı simge çıktığı için bindsym sayılarda çalışmaz.
-# Super+1..9: çalışma alanına geç. Super+Shift+1..9: pencereyi o çalışma alanına taşı.
+# Super+1..9: ekrana geç. Super+Shift+1..9: pencereyi o ekrana taşı.
 bindcode $mod+10 workspace number 1
 bindcode $mod+11 workspace number 2
 bindcode $mod+12 workspace number 3
@@ -104,7 +131,10 @@ bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
 # ---- Pencere kuralları ----
 for_window [app_id="pavucontrol|org.pulseaudio.pavucontrol"] floating enable
 for_window [app_id="polkit-gnome-authentication-agent-1"] floating enable
-for_window [app_id="tilos-yardim"] floating enable, resize set 960 640, move position center
+# Karşılama turu: ortada, küçük bir pencere.
+for_window [app_id="tilos-hosgeldin"] floating enable, resize set 900 620, move position center
+# Menüden açılan küçük terminal pencereleri (Wi-Fi, güncelleme, program arama vb.).
+for_window [app_id="tilos-pencere"] floating enable, resize set 900 600, move position center
 
 # ---- Oturum başlangıcı ----
 # İlk çalışma alanında tek bir terminal açılır; diğer bileşenler arka planda çalışır.
@@ -112,12 +142,17 @@ workspace number 1
 exec $term
 exec waybar -c /usr/share/tilos-desktop/waybar/config -s /usr/share/tilos-desktop/waybar/style.css
 exec mako --config /usr/share/tilos-desktop/mako/config
+# Otomatik bölme: yeni pencere, ekranın uzun kenarına göre yan yana ya da üst üste açılır.
+exec autotiling
 # Yönetici (sudo yerine) parola istemi: btrfs-assistant gibi uygulamalar pkexec ile bunu kullanır.
 exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 # 10 dakika işlemsizlikte kilitle, 15 dakikada ekranı kapat; uyku öncesi kilitle.
 exec swayidle -w timeout 600 'swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock' timeout 900 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' before-sleep 'swaylock -f -c 1e2330 --indicator-idle-visible --indicator-caps-lock'
 # Ortam değişkenleri (WAYLAND_DISPLAY, XKB_DEFAULT_*) systemd ve dbus'a aktarılır; yeni uygulamalar bunları görür.
 exec dbus-update-activation-environment --systemd --all
+# Bildirim sunucusu (mako) açıldıktan sonra: ilk girişte karşılama turu, sonraki girişlerde ipucu.
+# Tur, kendi işaret dosyasını açılırken yazar; ilk girişte ipucu gösterilmez.
+exec sh -c 'sleep 2; if [ -e "$HOME/.config/tilos/hosgeldin-goruldu" ]; then tilos-ipucu --giris; else tilos-hosgeldin --ilk; fi'
 
 # ---- Kullanıcı ayarları (en sonda) ----
 include ~/.config/tilos/sway.d/*.conf

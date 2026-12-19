@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# tilos-yardim: kısayol listesi (Super+F1). kisayollar.tsv dosyasını aranabilir bir liste olarak gösterir.
+# Yazarak arayın, Enter ile seçtiğiniz işi yaparsınız; Esc ile kapanır.
+# Komut "-" olan satırlar yalnızca bilgi verir: bu kısayolu tuşlarla kullanmanız gerekir.
+set -euo pipefail
+export LC_ALL=C.UTF-8 2>/dev/null || true
+
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+TSV="$SHARE/kisayollar.tsv"
+FUZZEL=(fuzzel --config "$SHARE/fuzzel/fuzzel.ini")
+
+have() { command -v "$1" >/dev/null 2>&1; }
+bildir() { have notify-send && notify-send -a TILOS "TILOS" "$1" || true; }
+
+# Metni sağa doldurur; genişlik bayt değil karakter sayısıyla hesaplanır (ş, ğ, ı gibi harfler için).
+dol() {
+    local s="$1" w="$2" n
+    n=${#s}
+    printf '%s%*s' "$s" $(( w > n ? w - n : 0 )) ''
+}
+
+if [[ ! -r "$TSV" ]]; then
+    bildir "Kısayol listesi bulunamadı: $TSV"
+    exit 1
+fi
+
+satirlar=()
+komutlar=()
+tuslar=()
+while IFS=$'\t' read -r kategori tus aciklama komut; do
+    [[ -n "$kategori" && "$kategori" != \#* ]] || continue
+    satirlar+=("$(dol "$kategori" 16) │ $(dol "$tus" 22) │ $aciklama")
+    komutlar+=("$komut")
+    tuslar+=("$tus")
+done < "$TSV"
+
+secim="$(printf '%s\n' "${satirlar[@]}" | "${FUZZEL[@]}" --dmenu --width 92 --lines 20 --prompt 'Yazarak ara, Esc ile kapat: ')" || exit 0
+
+for i in "${!satirlar[@]}"; do
+    if [[ "${satirlar[$i]}" == "$secim" ]]; then
+        komut="${komutlar[$i]}"
+        if [[ "$komut" == "-" || -z "$komut" ]]; then
+            bildir "Bu kısayolu tuşlarla kullanın: ${tuslar[$i]}"
+        else
+            # Komut kısayol dosyasından gelir (sistemin kendi dosyası); Sway'e olduğu gibi verilir.
+            swaymsg "$komut" >/dev/null 2>&1 || bildir "Komut çalıştırılamadı: $komut"
+        fi
+        exit 0
+    fi
+done
+exit 0

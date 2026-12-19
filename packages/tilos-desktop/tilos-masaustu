@@ -117,6 +117,16 @@ fi
 command -v sway >/dev/null 2>&1 || die "sway kurulu değil (tilos-desktop paketini kurun)."
 mkdir -p -- "$state_dir"
 
+# İlk açılışta GTK uygulamaları koyu temaya alınır. İşaret dosyası varsa bir daha dokunulmaz, böylece
+# kullanıcının sonradan yaptığı seçim ezilmez. Hata olursa yalnızca atlanır; Sway yine de açılır.
+gtk_isaret="$state_dir/gtk-koyu-tema"
+if [[ ! -e "$gtk_isaret" ]] && command -v gsettings >/dev/null 2>&1; then
+    if gsettings set org.gnome.desktop.interface color-scheme prefer-dark 2>/dev/null \
+        && gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark 2>/dev/null; then
+        : > "$gtk_isaret"
+    fi
+fi || true
+
 rc=0
 sway -c "$cfg" ${sway_args[@]+"${sway_args[@]}"} >"$log" 2>&1 || rc=$?
 if (( rc != 0 )); then

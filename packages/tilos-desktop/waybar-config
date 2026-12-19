@@ -1,39 +1,84 @@
 // TILOS masaüstü: waybar üst çubuğu. Stil: waybar-style.css (aynı klasörde, /usr/share/tilos-desktop/waybar/).
-// Simgeler JetBrains Mono Nerd Font içindeki Font Awesome karakterleridir.
+// Simgeler JetBrains Mono Nerd Font içindeki Font Awesome karakterleridir (\uXXXX kaçış dizileri).
+// Her modülün üzerine gelince Türkçe açıklama çıkar. Sway'in çalışma alanı modülü (sway/workspaces) ve
+// pencere başlığı (sway/window), kipi (sway/mode) waybar'ın kendi sınırları nedeniyle açıklama
+// kutusu göstermez; bunları yalnızca ekran numarası ve pencere adı olarak okursunuz.
 {
     "layer": "top",
     "position": "top",
-    "height": 30,
-    "spacing": 8,
-    "modules-left": ["sway/workspaces", "sway/mode"],
+    "height": 34,
+    "spacing": 4,
+    "modules-left": ["custom/tilos", "sway/workspaces", "sway/mode"],
     "modules-center": ["sway/window"],
-    "modules-right": ["custom/kisayol", "pulseaudio", "network", "battery", "clock"],
+    "modules-right": ["custom/yardim", "custom/ipucu", "pulseaudio", "network", "battery", "clock", "custom/kapat-pencere", "custom/guc"],
 
+    "custom/tilos": {
+        "format": "\uf17c TILOS",
+        "on-click": "tilos-menu",
+        "tooltip": true,
+        "tooltip-format": "TILOS menüsü: uygulama aç, ağ, ses, güncelleme ve daha fazlası.\nTıklayın veya Super+Boşluk."
+    },
     "sway/workspaces": {
         "disable-scroll": true,
         "all-outputs": false,
-        "format": "{name}"
+        "format": "{name} {windows}",
+        "format-window-separator": "  ",
+        "persistent-workspaces": {
+            "1": [],
+            "2": [],
+            "3": []
+        },
+        "window-rewrite-default": "\uf2d0 {name}",
+        "window-rewrite": {
+            "class<foot>": "\uf120 Terminal",
+            "class<firefox>": "\uf269 İnternet",
+            "class<thunar>": "\uf07c Dosyalar",
+            "class<btrfs-assistant>": "\uf0c7 Yedek",
+            "class<pavucontrol>": "\uf028 Ses",
+            "class<tilos-hosgeldin>": "\uf19d Tur",
+            "class<tilos-pencere>": "\uf120 Pencere"
+        }
+    },
+    "sway/mode": {
+        "format": "<b>{}</b>",
+        "tooltip": true
     },
     "sway/window": {
-        "max-length": 60
+        "max-length": 40,
+        "tooltip": true
     },
-    "custom/kisayol": {
-        "format": "Super+F1: kısayollar",
-        "tooltip": false
+    "custom/yardim": {
+        "format": "\uf059 Yardım",
+        "on-click": "tilos-yardim",
+        "tooltip": true,
+        "tooltip-format": "Kısayol listesi: tuşların ne yaptığını gösterir ve arar.\nTıklayın veya Super+F1."
+    },
+    "custom/ipucu": {
+        "format": "\uf0eb",
+        "on-click": "tilos-ipucu",
+        "tooltip": true,
+        "tooltip-format": "Rastgele bir ipucu gösterir.\nTıklayın veya Super+I. Kapatmak için: tilos-ipucu --kapat"
     },
     "pulseaudio": {
         "format": "{icon} {volume}%",
-        "format-muted": "\uf6a9 kapalı",
+        "format-muted": "\uf026 kapalı",
         "format-icons": ["\uf026", "\uf027", "\uf028"],
         "on-click": "pavucontrol",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "tooltip": false
+        "tooltip": true,
+        "tooltip-format": "Ses düzeyi: {volume}%\nTıklayın: ses ayarları. Sağ tık: sesi kapat / aç.\nSes tuşları: Ses + ve Ses -."
     },
     "network": {
         "format-wifi": "\uf1eb {essid}",
         "format-ethernet": "\uf0ac {ipaddr}",
         "format-disconnected": "\uf071 yok",
-        "tooltip": false
+        "max-length": 16,
+        "on-click": "foot -c /usr/share/tilos-desktop/foot/foot.ini --app-id=tilos-pencere -T \"Wi-Fi ve ağ ayarları\" nmtui",
+        "tooltip": true,
+        "tooltip-format": "Ağ bağlantısı\nTıklayın: Wi-Fi ve ağ ayarları (nmtui).",
+        "tooltip-format-wifi": "Wi-Fi: {essid} (sinyal: {signalStrength}%)\nTıklayın: Wi-Fi ve ağ ayarları (nmtui).",
+        "tooltip-format-ethernet": "Kablolu ağ: {ipaddr}\nTıklayın: ağ ayarları (nmtui).",
+        "tooltip-format-disconnected": "Ağ bağlı değil.\nTıklayın: ağ ayarları (nmtui)."
     },
     "battery": {
         "format": "{icon} {capacity}%",
@@ -42,10 +87,25 @@
         "states": {
             "warning": 30,
             "critical": 15
-        }
+        },
+        "tooltip": true,
+        "tooltip-format": "Pil doluluğu: {capacity}%\nKalan süre: {timeTo}"
     },
     "clock": {
         "format": "\uf017 {:%H:%M  %d.%m.%Y}",
-        "tooltip": false
+        "tooltip": true,
+        "tooltip-format": "Tarih ve saat\n<tt>{calendar}</tt>"
+    },
+    "custom/kapat-pencere": {
+        "format": "\uf00d",
+        "on-click": "swaymsg kill",
+        "tooltip": true,
+        "tooltip-format": "Aktif pencereyi kapatır. Tıklayın veya Super+Q.\nKaydedilmemiş işiniz varsa önce kaydedin."
+    },
+    "custom/guc": {
+        "format": "\uf011",
+        "on-click": "tilos-oturum",
+        "tooltip": true,
+        "tooltip-format": "Oturum menüsü: kilitle, oturumu kapat, yeniden başlat, kapat.\nTıklayın veya Super+Shift+E."
     }
 }

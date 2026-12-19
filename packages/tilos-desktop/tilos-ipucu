@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# tilos-ipucu: rastgele bir TILOS ipucu gösterir (Super+I). Bildirim olarak çıkar; aynı ipucu arka arkaya gelmez.
+# Kullanım:
+#   tilos-ipucu            bildirim olarak bir ipucu gösterir
+#   tilos-ipucu --yaz      ipucunu yazdırır (bildirim yok)
+#   tilos-ipucu --giris    oturum açılışında çağrılır; ipuçları kapalıysa hiçbir şey yapmaz
+#   tilos-ipucu --kapat    ipuçlarını kapatır (oturum açılışında gösterilmez)
+#   tilos-ipucu --ac       ipuçlarını yeniden açar
+set -euo pipefail
+export LC_ALL=C.UTF-8 2>/dev/null || true
+
+SHARE="${TILOS_MASAUSTU_SHARE:-/usr/share/tilos-desktop}"
+DURUM="${XDG_STATE_HOME:-$HOME/.local/state}/tilos"
+KAPALI="$HOME/.config/tilos/ipucu-kapali"
+SON="$DURUM/son-ipucu"
+DOSYA="$SHARE/ipuclari.txt"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+bildir() {
+    have notify-send && notify-send -a TILOS "$1" "$2" || printf '%s\n%s\n' "$1" "$2"
+}
+
+case "${1:-}" in
+    --kapat)
+        mkdir -p "$(dirname "$KAPALI")"
+        : > "$KAPALI"
+        bildir "İpuçları kapatıldı" "Bir daha göstermek için: tilos-ipucu --ac"
+        exit 0
+        ;;
+    --ac)
+        rm -f -- "$KAPALI"
+        bildir "İpuçları açıldı" "İpuçları yeniden gösterilecek."
+        exit 0
+        ;;
+    --giris)
+        [[ -e "$KAPALI" ]] && exit 0
+        ;;
+    --yaz|"") ;;
+    *) echo "tilos-ipucu: bilinmeyen seçenek: $1" >&2; exit 2 ;;
+esac
+
+if [[ ! -r "$DOSYA" ]]; then
+    bildir "İpucu" "İpucu dosyası bulunamadı: $DOSYA"
+    exit 1
+fi
+
+# Geçerli ipuçlarını diziye al (boş satır ve # ile başlayan satırlar atlanır).
+ipuclari=()
+while IFS= read -r satir || [[ -n "$satir" ]]; do
+    [[ -n "$satir" && "$satir" != \#* ]] || continue
+    ipuclari+=("$satir")
+done < "$DOSYA"
+n=${#ipuclari[@]}
+(( n > 0 )) || exit 0
+
+# Önceki ipucunun sırası: aynı ipucu arka arkaya gelmesin.
+son=-1
+if [[ -r "$SON" ]]; then
+    son="$(cat -- "$SON" 2>/dev/null || echo -1)"
+    [[ "$son" =~ ^-?[0-9]+$ ]] || son=-1
+fi
+
+if (( n == 1 )); then
+    sira=0
+else
+    sira=$(( RANDOM % (n - 1) ))
+    (( sira >= son )) && sira=$(( sira + 1 ))
+    (( sira < n )) || sira=0
+fi
+
+mkdir -p "$DURUM"
+printf '%s\n' "$sira" > "$SON"
+
+ipucu="${ipuclari[$sira]}"
+if [[ "${1:-}" == "--yaz" ]]; then
+    printf '%s\n' "$ipucu"
+    exit 0
+fi
+
+bildir "İpucu" "$ipucu"$'\n\n'"İpuçlarını kapatmak için: tilos-ipucu --kapat"
